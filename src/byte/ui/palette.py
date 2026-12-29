@@ -1,0 +1,785 @@
+"""A single, keyboard-first window. All effects go through Executor."""
+
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import replace
+from pathlib import Path
+
+from PySide6.QtCore import QEvent, QRectF, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QCursor, QGuiApplication, QPainter
+from PySide6.QtWidgets import (
+    QAbstractButton,
+    QApplication,
+    QCheckBox,
+    QFrame,
+    QLineEdit,
+    QPlainTextEdit,
+    QScrollArea,
+    QVBoxLayout,
+    QWidget,
+)
+
+from byte.ai.rules import Choice, Planner, Suggestions
+from byte.core.context import Conversation
+from byte.core.executor import CREATION, Executor
+from byte.core.types import ActionPlan, ByteError, Op, Preview, Result, Template
+from byte.search.text import norm
+from byte.storage.database import Store
+from byte.ui.forms import CreateForm, path_box
+from byte.ui.jobs import Jobs
+from byte.ui.theme import GREEN, VIOLET, graphic
+from byte.ui.widgets import OptionRow, brand, button, clear_layout, horizontal, label, tool
+from byte.windows.filesystem import path_for
+
+
+def describe(plan: ActionPlan) -> tuple[str, str]:
+    if plan.op == Op.APP:
+        return "apps", "Запустить"
+    if plan.op == Op.PROJECT:
+        return "project", "Открыть проект"
+    if plan.op == Op.NOTE:
+        return "note-add", "Заметка"
+    if plan.op == Op.FOLDER:
+        return "folder-add", "Папка"
+    if plan.op == Op.REVEAL:
+        return "reveal", "Показать"
+    if plan.target and plan.target.is_dir:
+        return "folder", "Открыть папку"
+    ext = Path(plan.target.name).suffix.casefold() if plan.target else ""
+    symbol = "pdf" if ext == ".pdf" else "image" if ext in {".jpg", ".png"} else "note"
+    return symbol, "Открыть " + (ext[1:].upper() if ext else "файл")
+
+
+class Palette(QWidget):
+    settings_requested = Signal(str)
+    refresh_requested = Signal()
+    quit_requested = Signal()
+
+    def __init__(self, store: Store, executor: Executor, jobs: Jobs, *, tray: bool = True):
+        flags = (
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint
+            | (Qt.WindowType.Tool if tray else Qt.WindowType.Window)
+        )
+        super().__init__(None, flags)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setWindowTitle("Байт · Панель команд")
+        self.setFixedWidth(718)
+        self.store, self.executor, self.jobs = store, executor, jobs
+        self.planner = Planner(store)
+        self.tray = tray
+        self.memory = Conversation()
+        self.rows: list[OptionRow] = []
+        self.actions: list[Callable] = []
+        self.selected = -1
+        self.mode = ""
+        self.view = Suggestions()
+        self.preview: Preview | None = None
+        self.remember: QCheckBox | None = None
+        self.primary: Callable | None = None
+        self.last_activity = time.monotonic()
+        self._query_id = 0
+        self._cancel = threading.Event()
+        self._enter_pending = False
+        self._busy = False
+        self._screen = None
+        self._setup()
+        self.timer = QTimer(self)
+        self.timer.setSingleShot(True)
+        self.timer.setInterval(110)
+        self.timer.timeout.connect(self._query)
+        self.expiry = QTimer(self)
+        self.expiry.setInterval(10_000)
+        self.expiry.timeout.connect(self._expire)
+        self.expiry.start()
+        self.command.textChanged.connect(self._edited)
+        QApplication.instance().installEventFilter(self)
+        self.home()
+
+    def _setup(self):
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(8, 8, 8, 10)
+        panel = QFrame()
+        panel.setObjectName("surface")
+        outer.addWidget(panel)
+        self.main_layout = main = QVBoxLayout(panel)
+        main.setContentsMargins(1, 1, 1, 1)
+        main.setSpacing(0)
+        head = horizontal(8)
+        head.setContentsMargins(20, 10, 15, 9)
+        head.addLayout(brand())
+        head.addStretch()
+        self.key_badge = label("", "key")
+        self.key_badge.hide()
+        head.addWidget(self.key_badge, 0, Qt.AlignmentFlag.AlignVCenter)
+        head.addSpacing(2)
+        self.gear = tool("settings", "Настройки", lambda: self.settings_requested.emit("roots"))
+        head.addWidget(self.gear)
+        head.addWidget(tool("close", "Скрыть панель" if self.tray else "Закрыть", self.dismiss))
+        main.addLayout(head)
+        field = horizontal()
+        field.setContentsMargins(18, 0, 18, 0)
+        frame = QFrame()
+        frame.setObjectName("query")
+        edit = horizontal(12)
+        edit.setContentsMargins(15, 9, 10, 9)
+        frame.setLayout(edit)
+        symbol = label()
+        symbol.setPixmap(graphic("search", 23, VIOLET))
+        edit.addWidget(symbol)
+        self.command = QLineEdit()
+        self.command.setObjectName("command")
+        self.command.setAccessibleName("Команда")
+        self.command.setPlaceholderText("Что найти или открыть?")
+        self.command.setMaxLength(512)
+        self.command.setMinimumHeight(34)
+        edit.addWidget(self.command, 1)
+        self.clear_button = tool("close", "Очистить команду", self.reset)
+        self.clear_button.hide()
+        edit.addWidget(self.clear_button)
+        field.addWidget(frame)
+        main.addLayout(field)
+        self.area = QScrollArea()
+        self.area.setWidgetResizable(True)
+        self.area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.area.viewport().setAutoFillBackground(False)
+        content = QWidget()
+        self.body = QVBoxLayout(content)
+        self.body.setSpacing(3)
+        self.body.setContentsMargins(14, 14, 14, 14)
+        self.area.setWidget(content)
+        content.setAutoFillBackground(False)
+        main.addWidget(self.area)
+        footer = QFrame()
+        footer.setObjectName("footer")
+        footer_row = horizontal()
+        footer_row.setContentsMargins(20, 10, 19, 10)
+        footer.setLayout(footer_row)
+        self.keys = horizontal(5)
+        footer_row.addLayout(self.keys)
+        footer_row.addStretch()
+        shield = label()
+        shield.setPixmap(graphic("shield", 16, GREEN))
+        footer_row.addWidget(shield)
+        self.status = label("Локально", "small")
+        footer_row.addWidget(self.status)
+        main.addWidget(footer)
+
+    def set_shortcut(self, text: str):
+        self.key_badge.setText(text.replace("+", " + "))
+        self.key_badge.setVisible(bool(text))
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        for radius in range(7, 0, -1):
+            painter.setBrush(QColor(21, 21, 54, 2 + (7 - radius)))
+            painter.drawRoundedRect(
+                QRectF(self.rect()).adjusted(8 - radius, 10 - radius, radius - 8, radius - 8),
+                18 + radius,
+                18 + radius,
+            )
+        painter.end()
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and event.position().y() < 65:
+            self.windowHandle().startSystemMove()
+        super().mousePressEvent(event)
+
+    def present(self):
+        self.last_activity = time.monotonic()
+        self._screen = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
+        rect = self._screen.availableGeometry()
+        self.setFixedWidth(min(718, rect.width()))
+        self._fit()
+        self.move(
+            rect.center().x() - self.width() // 2,
+            rect.top() + max(0, (rect.height() - self.height()) // 3),
+        )
+        self.show()
+        self.raise_()
+        self.activateWindow()
+        self.command.setFocus()
+        self.command.selectAll()
+
+    def _fit(self):
+        screen = self._screen or self.screen()
+        rect = screen.availableGeometry()
+        self.body.invalidate()
+        self.body.activate()
+        desired = self.body.sizeHint().height()
+        if self.body.hasHeightForWidth():
+            desired = max(desired, self.body.heightForWidth(self.width() - 24))
+        self.area.setFixedHeight(min(max(120, desired), max(110, rect.height() - 211)))
+        self.main_layout.invalidate()
+        self.main_layout.activate()
+        self.layout().invalidate()
+        self.layout().activate()
+        self.setFixedHeight(self.layout().sizeHint().height())
+        if self.isVisible() and self.geometry().bottom() > rect.bottom():
+            self.move(self.x(), max(rect.top(), rect.bottom() - self.height() + 1))
+
+    def _footer(self, enter: str = "Выбрать", esc: str = "Скрыть"):
+        clear_layout(self.keys)
+        if self.rows:
+            self.keys.addWidget(label("↑ ↓", "key"))
+            self.keys.addWidget(label("Выбор", "small"))
+            self.keys.addSpacing(8)
+        if enter:
+            self.keys.addWidget(label("Enter", "key"))
+            self.keys.addWidget(label(enter, "small"))
+            self.keys.addSpacing(8)
+        self.keys.addWidget(label("Esc", "key"))
+        self.keys.addWidget(label(esc, "small"))
+        self.status.setText("Индекс на паузе" if self.store.get("paused") == "1" else "Локально")
+        # Qt posts a Show event for children added to an already visible layout.
+        # Measure them after those events, before the next paint.
+        if self.isVisible():
+            QTimer.singleShot(0, self._fit)
+        else:
+            self._fit()
+
+    def _stage(self, mode: str):
+        self.mode = mode
+        self.area.widget().setEnabled(True)
+        self.selected = -1
+        self.rows.clear()
+        self.actions.clear()
+        self.primary = self.preview = self.remember = None
+        self.command.setReadOnly(mode in {"preview", "approval", "busy"})
+        self.clear_button.setVisible(bool(self.command.text()) and mode != "busy")
+        clear_layout(self.body)
+        self.area.verticalScrollBar().setValue(0)
+
+    def _section(self, title: str, hint: str = ""):
+        row = horizontal()
+        row.setContentsMargins(9, 1, 10, 5)
+        row.addWidget(label(title, "overline"))
+        row.addStretch()
+        if hint:
+            row.addWidget(label(hint, "small"))
+        self.body.addLayout(row)
+
+    def _add(self, row: OptionRow, callback: Callable):
+        index = len(self.rows)
+        row.clicked.connect(lambda checked=False: self._activate(index))
+        self.rows.append(row)
+        self.actions.append(callback)
+        self.body.addWidget(row)
+
+    def _select(self, index: int):
+        if not self.rows:
+            return
+        self.selected = index % len(self.rows)
+        for i, row in enumerate(self.rows):
+            row.setChecked(i == self.selected)
+        self.area.ensureWidgetVisible(self.rows[self.selected], 0, 3)
+
+    def _activate(self, index: int):
+        if (
+            self._busy
+            or self.mode not in {"home", "suggestions"}
+            or index < 0
+            or index >= len(self.actions)
+        ):
+            return
+        self._select(index)
+        self.actions[index]()
+
+    def _invalidate(self):
+        self._query_id += 1
+        self.timer.stop()
+        self._cancel.set()
+        self._enter_pending = False
+
+    def reset(self):
+        if self._busy:
+            return
+        self._invalidate()
+        self.executor.cancel()
+        self.command.blockSignals(True)
+        self.command.clear()
+        self.command.blockSignals(False)
+        self.home()
+        self.command.setFocus()
+
+    def home(self):
+        self._stage("home")
+        self.view = Suggestions()
+        roots = self.store.roots()
+        searchable = any(root.rights.search for root in roots)
+        self._section("Быстрые действия", "Введите команду или выберите действие")
+        if searchable:
+            self._add(
+                OptionRow("search", "Найти файл", "По имени, формату или дате изменения", "Поиск"),
+                lambda: self.prefill("Найди "),
+            )
+        else:
+            self._add(
+                OptionRow(
+                    "folder-add",
+                    "Выбрать папку для поиска",
+                    "Байт будет искать только там, где вы разрешите",
+                    "Настройка",
+                ),
+                lambda: self.settings_requested.emit("roots"),
+            )
+        self._add(
+            OptionRow(
+                "note-add", "Создать заметку", "Markdown или TXT с предпросмотром", "Документы"
+            ),
+            lambda: self.compose(False),
+        )
+        self._add(
+            OptionRow("folder", "Создать папку", "Выбрать место и проверить имя", "Папки"),
+            lambda: self.compose(True),
+        )
+        self._add(
+            OptionRow("apps", "Запустить программу", "По названию или псевдониму", "Каталог"),
+            lambda: self.prefill("Запусти ")
+            if self.store.apps()
+            else self.settings_requested.emit("apps"),
+        )
+        self._add(
+            OptionRow("project", "Открыть проект", "В VS Code или Проводнике", "Проекты"),
+            lambda: self.prefill("Открой проект")
+            if self.store.projects()
+            else self.settings_requested.emit("projects"),
+        )
+        self._select(0)
+        self._footer("Перейти")
+
+    def prefill(self, text: str):
+        self.command.setReadOnly(False)
+        self.command.setText(text)
+        self.command.setFocus()
+        self.command.end(False)
+
+    def _edited(self, text: str):
+        self.last_activity = time.monotonic()
+        self._invalidate()
+        self.executor.cancel()
+        if not text.strip():
+            self.home()
+            return
+        self.mode = "waiting"
+        self.area.widget().setEnabled(False)
+        self.clear_button.show()
+        self.timer.start()
+
+    def _query(self):
+        self.timer.stop()
+        text = self.command.text()
+        if not text.strip() or self._busy:
+            return
+        request_id = self._query_id
+        cancel = self._cancel = threading.Event()
+        context = self.memory.snapshot()
+        self.mode = "loading"
+
+        def ready(view: Suggestions):
+            if request_id != self._query_id:
+                return
+            submit = self._enter_pending
+            self._enter_pending = False
+            self.show_view(view)
+            if submit:
+                self._enter()
+
+        def failed(exc: ByteError):
+            if request_id == self._query_id:
+                self._enter_pending = False
+                self.show_error(exc)
+
+        self.jobs.run(
+            lambda: self.planner.suggest(text, context, cancelled=cancel.is_set), ready, failed
+        )
+
+    def show_view(self, view: Suggestions):
+        self._stage("suggestions")
+        self.view = view
+        if view.listing and view.items:
+            self.memory.show(view.refs)
+        if not view.items:
+            self._empty(view)
+            return
+        self._section(
+            view.message or "Результаты",
+            "Уточните выбор стрелками" if view.choose else "Команда распознана",
+        )
+        for choice in view.items[:5]:
+            symbol, verb = describe(choice.plan)
+            reveal = bool(choice.plan.target and choice.plan.op in (Op.OPEN, Op.PROJECT))
+            row = OptionRow(
+                symbol,
+                choice.title,
+                choice.detail,
+                f"{verb} · {choice.source}",
+                choice.meta,
+                can_reveal=reveal,
+            )
+            if reveal:
+                row.reveal.connect(
+                    lambda ref=choice.plan.target: self.perform(ActionPlan(Op.REVEAL, ref))
+                )
+            self._add(row, lambda item=choice: self._choose(item))
+        remember = next((item.remember for item in view.items if item.remember), "")
+        if remember:
+            self.remember = QCheckBox(f"Всегда использовать выбранную программу для «{remember}»")
+            self.body.addSpacing(6)
+            self.body.addWidget(self.remember)
+        if not view.choose:
+            self._select(0)
+        self._footer("Выбрать" if view.choose else "Выполнить", "Назад")
+
+    def _empty(self, view: Suggestions):
+        if norm(self.command.text()) == "очистить контекст":
+            self.primary = self.clear_context
+            message = "Очистить список последних результатов и незавершённый план?"
+            caption = "Очистить"
+        else:
+            message = view.message or "Введите имя или команду."
+            caption = {
+                "roots": "Выбрать папки",
+                "apps": "Указать программу",
+                "projects": "Настроить проект",
+                "note": "Новая заметка",
+                "folder": "Новая папка",
+                "refresh": "Повторить поиск",
+            }.get(view.action, "")
+            if view.action in {"apps", "projects", "roots"}:
+                self.primary = lambda: self.settings_requested.emit(view.action)
+            elif view.action in {"folder", "note"}:
+                self.primary = lambda: self.compose(view.action == "folder")
+            elif view.action == "refresh":
+                self.primary = self.retry_query
+        self._message("search", message)
+        if self.primary:
+            self.body.addWidget(
+                button(caption, self.primary, "soft"), alignment=Qt.AlignmentFlag.AlignHCenter
+            )
+        self._footer(caption, "Назад")
+
+    def _message(self, symbol: str, title: str, detail: str = ""):
+        self.body.addSpacing(7)
+        row = horizontal(14)
+        row.setContentsMargins(10, 7, 10, 7)
+        pic = label()
+        pic.setPixmap(graphic(symbol, 42, tile=True))
+        row.addWidget(pic)
+        text = QVBoxLayout()
+        text.setSpacing(4)
+        text.addWidget(label(title, "heading", wrap=True))
+        if detail:
+            text.addWidget(label(detail, "muted", wrap=True))
+        row.addLayout(text, 1)
+        self.body.addLayout(row)
+        self.body.addSpacing(7)
+
+    def _choose(self, choice: Choice):
+        remember = choice.remember if self.remember and self.remember.isChecked() else ""
+        self.perform(choice.plan, remember)
+
+    def perform(self, plan: ActionPlan, remember: str = ""):
+        if self._busy:
+            return
+        self._invalidate()
+        if plan.op in CREATION:
+            self._submit(lambda: self.executor.preview(plan), plan)
+        elif plan.app and not plan.app.approved:
+            self._approval(plan, remember)
+        else:
+            self._submit(lambda: self.executor.execute(plan, remember=remember), plan)
+
+    def _submit(self, operation: Callable, plan: ActionPlan):
+        if self._busy:
+            return
+        self._invalidate()
+        ticket = self._query_id
+        self._busy = True
+        self._stage("busy")
+        self.gear.setEnabled(False)
+        self._message("shield", "Проверяю доступ и цель…")
+        self._footer("", "Скрыть")
+
+        def finished(value):
+            self._busy = False
+            self.gear.setEnabled(True)
+            if ticket != self._query_id:
+                self.executor.cancel()
+                self.reset()
+                return
+            if isinstance(value, ByteError):
+                self.show_error(value, plan)
+            elif isinstance(value, Preview):
+                self.show_preview(value)
+            else:
+                self.show_result(value, plan)
+
+        self.jobs.run(operation, finished, finished)
+
+    def _approval(self, plan: ActionPlan, remember: str):
+        app = plan.app
+        assert app
+        self._stage("approval")
+        self._message(
+            "apps",
+            f"Доверять программе «{app.name}»?",
+            "Проверьте полный путь. Байт не проверяет издателя. Подтверждение сохранится на этом ПК.",
+        )
+        self.body.addWidget(path_box(str(app.path)))
+        self.body.addSpacing(9)
+
+        def approve():
+            accepted = replace(plan, app=self.executor.approve(app))
+            return self.executor.execute(accepted, remember=remember)
+
+        self.primary = lambda: self._submit(approve, plan)
+        row = horizontal()
+        row.addStretch()
+        row.addWidget(button("Отмена", self.cancel_plan))
+        row.addWidget(button("Подтвердить и запустить", self.primary, "primary"))
+        self.body.addLayout(row)
+        self._footer("Подтвердить", "Отмена")
+        self.command.setFocus()
+
+    def compose(self, directory: bool, plan: ActionPlan | None = None):
+        if not any(r.rights.create for r in self.store.roots()):
+            self._stage("error")
+            self._message(
+                "folder",
+                "Разрешите создание в нужной папке",
+                "В разделе «Папки» выберите корень и отметьте «Создавать» в правах.",
+            )
+            self.primary = lambda: self.settings_requested.emit("roots")
+            self.body.addWidget(
+                button("Настроить папки", self.primary, "soft"),
+                alignment=Qt.AlignmentFlag.AlignHCenter,
+            )
+            self._footer("Настроить", "Назад")
+            return
+        form = CreateForm(self, self.store, directory=directory, plan=plan)
+        if form.exec() and form.plan:
+            self.executor.cancel()
+            self.perform(form.plan)
+        self.command.setFocus()
+
+    def show_preview(self, preview: Preview):
+        self._stage("preview")
+        self.preview = preview
+        plan = preview.plan
+        c = plan.creation
+        assert c
+        folder = plan.op == Op.FOLDER
+        self._section("Предпросмотр", "Запись только после подтверждения")
+        self._message(
+            "warning" if preview.conflict else "folder-add" if folder else "note-add",
+            "Имя уже занято"
+            if preview.conflict
+            else "Создать папку"
+            if folder
+            else "Создать заметку",
+            "Существующий объект останется без изменений."
+            if preview.conflict
+            else "После создания Байт откроет результат."
+            if c.open_after
+            else "Будет создана одна папка."
+            if folder
+            else f"{c.template.value}   ·   UTF-8   ·   {len(preview.content)} байт",
+        )
+        self.body.addWidget(path_box(str(preview.path)))
+        if not folder:
+            self.body.addSpacing(6)
+            if c.open_after or preview.conflict:
+                self.body.addWidget(
+                    label(
+                        f"{c.template.value}   ·   UTF-8   ·   {len(preview.content)} байт", "muted"
+                    )
+                )
+            if c.template != Template.EMPTY:
+                content = QPlainTextEdit()
+                content.setAccessibleName("Содержимое нового файла")
+                content.setReadOnly(True)
+                content.setPlainText(preview.content.decode("utf-8"))
+                content.document().setDocumentMargin(0)
+                content.setFixedHeight(166)
+                self.body.addWidget(content)
+        self.body.addSpacing(9)
+        actions = horizontal()
+        actions.addWidget(button("Отмена", self.cancel_plan))
+        actions.addWidget(button("Изменить", lambda: self.compose(folder, plan)))
+        actions.addStretch()
+        if preview.conflict:
+            self.body.addWidget(
+                label("Свободное имя  ·  " + preview.alternative, "heading", wrap=True)
+            )
+            self.body.addSpacing(6)
+            actions.addWidget(button("Открыть имеющийся", lambda: self.open_existing(preview)))
+            self.primary = lambda: self._submit(
+                lambda: self.executor.rename_conflict(preview), plan
+            )
+            proceed = "Выбрать новое имя"
+        else:
+            self.primary = lambda: self._submit(lambda: self.executor.confirm(preview), plan)
+            proceed = "Создать и открыть" if c.open_after else "Создать"
+        primary = button(proceed, self.primary, "primary")
+        primary.setObjectName("confirm")
+        actions.addWidget(primary)
+        self.body.addLayout(actions)
+        self._footer(proceed, "Отмена")
+        self.command.setFocus()
+
+    def open_existing(self, preview: Preview):
+        self.executor.cancel()
+        self.perform(ActionPlan(Op.OPEN, preview.conflict))
+
+    def show_result(self, result: Result, plan: ActionPlan):
+        self._stage("result")
+        self._message("warning" if result.warning else "check", result.message, result.warning)
+        if result.target:
+            self.memory.select(result.target, plan.project.id if plan.project else "")
+            try:
+                root = self.store.root(result.target.root_id)
+                self.body.addWidget(path_box(str(path_for(root, result.target.relative))))
+            except ByteError:
+                pass
+        self.body.addSpacing(8)
+        row = horizontal()
+        row.addStretch()
+        if result.target and plan.op != Op.REVEAL:
+            row.addWidget(
+                button(
+                    "Показать в папке",
+                    lambda: self.perform(ActionPlan(Op.REVEAL, result.target)),
+                    "",
+                    "reveal",
+                )
+            )
+        row.addWidget(button("К командам", self.reset, "primary"))
+        self.body.addLayout(row)
+        self.primary = self.reset
+        self._footer("К командам")
+        self.command.setFocus()
+        self.command.selectAll()
+        if plan.op in CREATION:
+            self.refresh_requested.emit()
+
+    def show_error(self, error: ByteError, plan: ActionPlan | None = None):
+        self._stage("error")
+        self._message("warning", "Действие не выполнено", str(error))
+        row = horizontal()
+        row.addStretch()
+        row.addWidget(button("Назад", self.cancel_plan))
+        if error.code in {"changed", "missing"}:
+            self.refresh_requested.emit()
+            self.primary = self.retry_query
+            caption = "Обновить результаты"
+        elif error.code in {"name", "format", "conflict"} and plan and plan.op in CREATION:
+            self.primary = lambda: self.compose(plan.op == Op.FOLDER, plan)
+            caption = "Изменить"
+        elif error.code in {"approval", "app", "app_changed", "editor", "unsafe_app"}:
+            self.primary = lambda: self.settings_requested.emit("apps")
+            caption = "Программы"
+        elif error.code in {"denied", "access", "link"}:
+            self.primary = lambda: self.settings_requested.emit("roots")
+            caption = "Права на папки"
+        elif error.code == "format" and plan and plan.target:
+            self.primary = lambda: self.perform(ActionPlan(Op.REVEAL, plan.target))
+            caption = "Показать в папке"
+        else:
+            self.primary = self.reset
+            caption = "К командам"
+        row.addWidget(button(caption, self.primary, "soft"))
+        self.body.addLayout(row)
+        self._footer(caption, "Назад")
+        self.command.setFocus()
+        self.command.selectAll()
+
+    def retry_query(self):
+        if self.command.text().strip():
+            self._edited(self.command.text())
+            self._query()
+        else:
+            self.reset()
+
+    def cancel_plan(self):
+        self.executor.cancel()
+        self.retry_query()
+        self.command.setFocus()
+        self.command.selectAll()
+
+    def _enter(self):
+        if self._busy:
+            return
+        if self.mode in {"waiting", "loading"}:
+            self._enter_pending = True
+            if self.mode == "waiting":
+                self._query()
+        elif self.primary:
+            self.primary()
+        elif self.rows:
+            if self.selected == -1:
+                self._select(0)
+            else:
+                self._activate(self.selected)
+
+    def eventFilter(self, obj, event):
+        if (
+            event.type() != QEvent.Type.KeyPress
+            or not isinstance(obj, QWidget)
+            or obj.window() is not self
+        ):
+            return False
+        self.last_activity = time.monotonic()
+        key = event.key()
+        if key in {Qt.Key.Key_Return, Qt.Key.Key_Enter}:
+            if not event.isAutoRepeat():
+                if isinstance(obj, QAbstractButton) and obj is not self.remember:
+                    obj.click()
+                else:
+                    self._enter()
+            return True
+        if key == Qt.Key.Key_Escape:
+            if not event.isAutoRepeat():
+                if self.mode in {"home", "result", "busy"}:
+                    self.dismiss()
+                elif self.mode in {"preview", "approval"}:
+                    self.cancel_plan()
+                else:
+                    self.reset()
+            return True
+        if self.mode in {"home", "suggestions"} and self.rows:
+            if key == Qt.Key.Key_Down:
+                self._select(self.selected + 1)
+                return True
+            if key == Qt.Key.Key_Up:
+                self._select(self.selected - 1 if self.selected >= 0 else -1)
+                return True
+        return False
+
+    def _expire(self):
+        if self.mode != "home" and not self._busy and time.monotonic() - self.last_activity >= 600:
+            self.clear_context()
+
+    def clear_context(self):
+        self.memory.clear()
+        if self._busy:
+            self._invalidate()
+        else:
+            self.reset()
+
+    def dismiss(self):
+        if self.tray:
+            self.hide()
+            if self._busy:
+                self._invalidate()
+            else:
+                self.reset()
+        else:
+            self.quit_requested.emit()
+
+    def closeEvent(self, event):
+        event.ignore()
+        self.dismiss()
