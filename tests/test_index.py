@@ -89,6 +89,29 @@ def test_ties_new_search_and_stable_order(store, root):
     assert err.value.code == "history"
 
 
+def test_only_unique_exact_or_strict_latest_can_open_directly(store, root):
+    for i, name in enumerate(("Отчёт.pdf", "Отчёт 2.pdf", "Отчёт 3.docx")):
+        doc = root.path / name
+        doc.touch()
+        stamp = 1700000000 + i * 3600
+        os.utime(doc, (stamp, stamp))
+    scan(store, root)
+    planner = Planner(store)
+    exact = planner.suggest("Открой Отчёт")
+    assert exact.refs[0].name == "Отчёт.pdf" and not exact.choose
+    assert planner.suggest("Найди Отчёт").choose
+    assert planner.suggest("Открой последний отчёт").choose
+    latest = planner.suggest("Открой последний отчёт PDF")
+    assert latest.refs[0].name == "Отчёт 2.pdf" and not latest.choose
+    assert planner.suggest("Найди последний отчёт PDF").choose
+    assert planner.suggest("Открой последние отчёты PDF").choose
+    os.utime(root.path / "Отчёт.pdf", (1700003600, 1700003600))
+    (root.path / "Отчёт.md").touch()
+    scan(store, root)
+    assert planner.suggest("Открой Отчёт").choose
+    assert planner.suggest("Открой последний отчёт PDF").choose
+
+
 def test_batch_sizes_and_cancelled_workers(store, root, monkeypatch):
     sizes = []
     original = store.batch

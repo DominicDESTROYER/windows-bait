@@ -8,7 +8,8 @@ from byte.core.types import Rights
 from byte.storage.database import Store
 from byte.windows.catalog import inspect_app
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+if os.name != "nt":
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 
 class Recorder:

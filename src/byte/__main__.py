@@ -34,12 +34,13 @@ def data_folder() -> Path:
 def smoke_test(app: QApplication) -> int:
     if os.name == "nt":
         import pythoncom
+        import win32timezone
         from win32com.shell import shell
 
-        assert shell.CLSID_ShellLink and pythoncom.IID_IPersistFile
+        assert shell.CLSID_ShellLink and pythoncom.IID_IPersistFile and win32timezone.TimeZoneInfo
     with tempfile.TemporaryDirectory() as work:
         db = Store(Path(work) / "test.sqlite")
-        jobs = Jobs()
+        jobs = Jobs(db.close)
         palette = Palette(db, Executor(db, WindowsLauncher()), jobs, tray=False)
         palette.present()
         app.processEvents()

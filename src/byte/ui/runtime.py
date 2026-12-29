@@ -106,7 +106,7 @@ class Runtime(QObject):
         self.app, self.store = app, store
         app.setQuitOnLastWindowClosed(False)
         self._stop = threading.Event()
-        self.jobs = Jobs()
+        self.jobs = Jobs(store.close)
         self.index = IndexService(store, self.jobs.indexed.emit)
         self.host = NativeHost()
         self.hotkey = self.host.hotkey
@@ -213,6 +213,7 @@ class Runtime(QObject):
         self.palette.clear_context()
 
     def _indexed(self):
+        self.palette.index_updated()
         if self.settings.isVisible():
             self.settings.refresh_roots()
 

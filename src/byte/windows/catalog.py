@@ -13,6 +13,7 @@ from byte.storage.database import Store
 from byte.windows.filesystem import identity, linked, local_path, pinned_directory
 
 _BLOCKED = {
+    "byteassistant",
     "cmd",
     "command",
     "powershell",
@@ -198,13 +199,19 @@ def _shortcuts(cancelled: Callable[[], bool]) -> Iterator[tuple[str, Path, str]]
                                     shell.IID_IShellLink,
                                 )
                                 link.QueryInterface(pythoncom.IID_IPersistFile).Load(item.path)
-                                raw, _ = link.GetPath(
-                                    4
-                                )  # SLGP_RAWPATH, no Resolve or shell execution
-                                path = target_from_string(raw or "", link.GetArguments() or "")
+                                # SLGP_RAWPATH may contain ANSI replacement characters even
+                                # for IShellLinkW. Recover only the link's *own* Unicode PIDL.
+                                # Never call Resolve, run the shortcut or pass its arguments.
+                                arguments = link.GetArguments() or ""
+                                if arguments.strip():
+                                    continue
+                                raw, _ = link.GetPath(4)
+                                if raw and "?" in raw:
+                                    raw = shell.SHGetPathFromIDListW(link.GetIDList())
+                                path = target_from_string(raw or "", arguments)
                                 if path:
                                     yield Path(item.name).stem, path, "Меню «Пуск»"
-                            except (OSError, ValueError, pythoncom.com_error):
+                            except (OSError, TypeError, ValueError, pythoncom.com_error):
                                 continue
                 except (ByteError, OSError):
                     continue

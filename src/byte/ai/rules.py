@@ -55,8 +55,11 @@ _ORDINALS = (
     {"четвертый", "четвертую", "четвертое", "4"},
     {"пятый", "пятую", "пятое", "5"},
 )
-_QUOTES = '«»„“”"'
 _VSCODE = r"(?:коде|вс коде|вс код|vs ?code|visual studio code|вскод)"
+_ANOTHER_ACTION = re.compile(
+    r"(?:\s+и\s+|\s+затем\s+|[,;]\s*)(?:откро|запуст|созда|удал|замен|включ|постав|найд|отправ|выполн)\w*",
+    re.I,
+)
 
 
 def unquote(text: str) -> str:
@@ -140,6 +143,8 @@ class Planner:
         text, after = re.subn(
             r"\s+и\s+откро(?:й|ть)(?:\s+(?:его|е[её]|это|файл|папку))?$", "", text, flags=re.I
         )
+        if _ANOTHER_ACTION.search(text):
+            return Suggestions(message="Укажите одно действие за раз.")
         project = re.search(r"(?:^|\s)в\s+(?:этом\s+)?проекте\b", text, re.I)
         project_name = ""
         if project:
@@ -231,23 +236,35 @@ class Planner:
     ) -> Suggestions:
         roots = self.store.roots()
         if not any(r.rights.search for r in roots):
-            return Suggestions(message="Добавьте папку и включите право «Искать».", action="roots")
+            return Suggestions(
+                message="Добавьте папку и включите право «Искать».", action="roots", listing=True
+            )
         query = parse_query(text, roots)
         hits = search(self.store, query, cancelled=cancelled)
+        states = [
+            s
+            for s in self.store.states()
+            if s.root.rights.search and (not query.root_ids or s.root.id in query.root_ids)
+        ]
+        scanning = any(s.state in {"pending", "scanning"} for s in states)
         if not hits:
-            states = [s for s in self.store.states() if s.root.rights.search]
             if states and all(s.state == "offline" for s in states):
                 return Suggestions(
-                    message="Папки недоступны. Проверьте подключение диска.", action="roots"
+                    message="Папки недоступны. Проверьте подключение диска.",
+                    action="roots",
+                    listing=True,
                 )
             if self.store.get("paused") == "1":
                 return Suggestions(
-                    message="Ничего не найдено. Индексирование на паузе.", action="roots"
+                    message="Ничего не найдено. Индексирование на паузе.",
+                    action="roots",
+                    listing=True,
                 )
-            if any(s.state in {"pending", "scanning"} for s in states):
+            if scanning:
                 return Suggestions(
-                    message="Индекс обновляется. Повторите поиск через несколько секунд.",
+                    message="Индекс обновляется. Байт повторит поиск, когда папка будет готова.",
                     action="refresh",
+                    listing=True,
                 )
             return Suggestions(
                 message="Совпадений нет. Измените запрос или проверьте папки.",
@@ -260,7 +277,17 @@ class Planner:
             )
             for hit in hits
         )
-        choose = find or len(hits) > 1 or not hits[0].exact
+        # A partial hit alongside the one exact match is not a second exact match.
+        unique_exact = hits[0].exact and not any(hit.exact for hit in hits[1:])
+        strict_latest = bool(
+            query.latest
+            and query.extension
+            and (query.groups or query.root_ids or query.since)
+            and not hits[0].fuzzy
+            and not re.search(r"\bпоследние\b", text, re.I)
+            and (len(hits) == 1 or hits[0].ref.mtime_ns > hits[1].ref.mtime_ns)
+        )
+        choose = find or scanning or not (strict_latest if query.latest else unique_exact)
         label = "По дате изменения" if query.latest else "Поиск по именам"
         if hits[0].fuzzy:
             label = "Похожие имена"
@@ -279,6 +306,8 @@ class Planner:
             return Suggestions()
         if len(text) > 512:
             return Suggestions(message="Сократите запрос до 512 символов.")
+        if norm(text) == "очистить контекст":
+            return Suggestions(action="clear_context")
         if re.search(r"\b(?:не|нельзя|никогда|запрещаю|отмени|нет)\b", text, re.I):
             return Suggestions(message="Действие отменено. Ничего не запущено.")
         if re.search(
@@ -289,7 +318,7 @@ class Planner:
             return self._creation(
                 text.split(maxsplit=1)[1] if len(text.split()) > 1 else "", context
             )
-        if re.search(r"\s+и\s+(?:откро|запуст|созда|удал|включ|постав)\w*", text, re.I):
+        if _ANOTHER_ACTION.search(text):
             return Suggestions(message="Укажите одно действие за раз.")
         match = re.match(
             r"^(найди|найти|поищи|открой|открыть|покажи|запусти|запустить)\b\s*", text, re.I

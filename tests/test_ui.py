@@ -23,7 +23,7 @@ CLICK = Qt.MouseButton.LeftButton
 @pytest.fixture
 def palette(store, executor, qapp, qtbot):
     apply_theme(qapp)
-    jobs = Jobs()
+    jobs = Jobs(store.close)
     w = Palette(store, executor, jobs)
     qtbot.addWidget(w)
     w.present()
@@ -133,6 +133,91 @@ def test_late_query_cannot_replace_active_one(qtbot, palette, monkeypatch, app_f
     assert palette.rows == [] and not launcher.calls
 
 
+def test_slowly_typed_ordinal_preserves_previous_order(qtbot, store, root, palette, launcher):
+    for name in ("А.pdf", "Б.pdf", "В.pdf", "Один.txt", "Орех.md", "Осень.txt"):
+        (root.path / name).touch()
+    scan(store, root)
+    submit(qtbot, palette, "Найди PDF", "suggestions")
+    shown = palette.view.refs
+    assert shown[1].name == "Б.pdf"
+    for part in ("О", "Откр", "Открой", "Открой вто", "Открой второй"):
+        palette.command.setText(part)
+        qtbot.waitUntil(lambda: palette.mode == "suggestions")
+        if part == "О":
+            assert palette.view.refs != shown
+    assert palette.view.refs == (shown[1],)
+    qtbot.keyClick(palette.command, ENTER)
+    qtbot.waitUntil(lambda: palette.mode == "result")
+    assert palette.memory.snapshot().shown == shown
+    assert launcher.calls == [("open", root.path / "Б.pdf")]
+    submit(qtbot, palette, "Покажи его в папке", "result")
+    assert launcher.calls[-1] == ("reveal", root.path / "Б.pdf")
+
+
+def test_new_empty_search_and_clear_action_reset_context(qtbot, store, root, palette, launcher):
+    for name in ("Один.pdf", "Два.pdf", "Очистить контекст.txt"):
+        (root.path / name).touch()
+    scan(store, root)
+    for query in ("Найди марсианина", "Очистить контекст"):
+        submit(qtbot, palette, "Найди PDF", "suggestions")
+        assert len(palette.memory.snapshot().shown) == 2
+        submit(qtbot, palette, query, "home" if query.startswith("Очистить") else "suggestions")
+        assert not palette.memory.snapshot().shown
+        submit(qtbot, palette, "Открой первый", "suggestions")
+        assert not palette.rows and not launcher.calls
+
+
+def test_arrow_selection_can_be_revealed_by_pronoun(qtbot, store, root, palette, launcher):
+    for name in ("А.pdf", "Б.pdf"):
+        (root.path / name).touch()
+    scan(store, root)
+    submit(qtbot, palette, "Найди PDF", "suggestions")
+    qtbot.keyClick(palette.command, DOWN)
+    submit(qtbot, palette, "Покажи его в папке", "result")
+    assert launcher.calls == [("reveal", root.path / "Б.pdf")]
+
+
+def test_initial_scan_refreshes_only_an_empty_waiting_query(qtbot, store, root, palette, launcher):
+    (root.path / "Доклад.pdf").touch()
+    submit(qtbot, palette, "Открой Доклад.pdf", "suggestions")
+    assert palette.view.action == "refresh"
+    scan(store, root)
+    palette.index_updated()
+    qtbot.waitUntil(lambda: len(palette.rows) == 1 and palette.mode == "suggestions")
+    assert not launcher.calls
+    before = palette.view
+    (root.path / "Копия Доклад.pdf").touch()
+    scan(store, root)
+    palette.index_updated()
+    assert palette.view is before and not launcher.calls
+
+
+def test_retry_after_rename_repeats_search_without_opening(qtbot, store, root, palette, launcher):
+    for name in ("А.pdf", "Б.pdf"):
+        (root.path / name).touch()
+    scan(store, root)
+    submit(qtbot, palette, "Найди PDF", "suggestions")
+    (root.path / "Б.pdf").rename(root.path / "В.pdf")
+    submit(qtbot, palette, "Открой второй", "error")
+    scan(store, root)
+    qtbot.keyClick(palette.command, ENTER)
+    qtbot.waitUntil(lambda: palette.mode == "suggestions")
+    assert palette.command.text() == "Найди PDF"
+    assert [r.name for r in palette.view.refs] == ["А.pdf", "В.pdf"]
+    assert not launcher.calls
+
+
+def test_last_project_opened_in_explorer_is_used_for_note(qtbot, store, root, palette, launcher):
+    for name in ("Атлас", "Мир"):
+        folder = root.path / name
+        folder.mkdir()
+        store.save_project(name, root.id, folder, None)
+    submit(qtbot, palette, "Открой проект Мир", "result")
+    submit(qtbot, palette, "Создай в проекте заметку Идеи", "preview")
+    assert palette.preview.path == root.path / "Мир" / "Идеи.md"
+    assert launcher.calls == [("open", root.path / "Мир")]
+
+
 def test_approval_is_bound_to_discovered_target(qtbot, palette, launcher, app_factory, store):
     app = app_factory(approved=False)
     submit(qtbot, palette, "Открой код", "approval")
@@ -195,3 +280,13 @@ def test_settings_pages_have_bound_items(qtbot, store, root, app_factory, palett
     assert store.get("paused") == "1"
     settings.toggle_pause()
     assert store.get("paused") == "0"
+
+
+def test_settings_closing_emits_navigation_signal(qtbot, store, palette):
+    settings = Settings(store, IndexService(store), Hotkey(None))
+    qtbot.addWidget(settings)
+    settings.show_page("apps")
+    qtbot.waitUntil(settings.isVisible)
+    with qtbot.waitSignal(settings.finished, timeout=1000):
+        qtbot.keyClick(settings, Qt.Key.Key_Escape)
+    assert not settings.isVisible()

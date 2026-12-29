@@ -41,7 +41,12 @@ def excluded(name: str, info: os.stat_result, patterns: tuple[str, ...]) -> bool
     )
 
 
-def scan(store: Store, root: Root, cancelled: Callable[[], bool] = lambda: False) -> bool:
+def scan(
+    store: Store,
+    root: Root,
+    cancelled: Callable[[], bool] = lambda: False,
+    watch: DirectoryWatch | None = None,
+) -> bool:
     """Reconcile a root in bounded commits. No document is opened or read."""
     generation = store.start_scan(root)
     if generation is None:
@@ -51,6 +56,8 @@ def scan(store: Store, root: Root, cancelled: Callable[[], bool] = lambda: False
         valid = store.finish_scan(root, generation, state, reason)
         return valid and state == "ready"
 
+    if watch:
+        watch.begin_scan()
     entries: list[FileRef] = []
     skipped = 0
     detail = ""
@@ -69,6 +76,8 @@ def scan(store: Store, root: Root, cancelled: Callable[[], bool] = lambda: False
         try:
             with ExitStack() as stack:
                 fd = stack.enter_context(pinned_directory(directory, root))
+                if watch and watch.handle:
+                    watch.track(directory, directory.lstat().st_mtime_ns)
                 origin: int | Path = directory
                 if fd is not None:
                     origin = os.open(".", os.O_RDONLY | os.O_DIRECTORY, dir_fd=fd)
@@ -186,7 +195,7 @@ class IndexService:
                         except (ByteError, OSError):
                             watch = None
                         try:
-                            ready = scan(self.store, root, self._cancelled)
+                            ready = scan(self.store, root, self._cancelled, watch)
                         except Exception:
                             # A new generation on the next pass reconciles partial batches.
                             ready = False

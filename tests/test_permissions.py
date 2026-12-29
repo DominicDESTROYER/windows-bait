@@ -95,13 +95,16 @@ def test_no_executables_or_active_documents(store, executor, launcher, root, ext
         "Установи редактор",
         "Запусти код и удали отчёт",
         "Открой код и запусти браузер",
+        "Создай заметку Идеи и удали папку",
+        "Создай заметку Идеи и запусти код",
+        "Создай заметку Идеи и открой браузер",
         "Удали заметки",
         "Выполни команду",
         "Перезапиши файл",
         "Отправь документ",
     ],
 )
-def test_negative_or_unsupported_never_offer_launch(store, cmd, app_factory):
+def test_negative_or_unsupported_never_offer_launch(store, root, cmd, app_factory):
     code = app_factory()
     store.bind("браузер", code.id)
     assert not Planner(store).suggest(cmd).items
@@ -205,6 +208,30 @@ def test_same_name_project_and_program_requires_type(store, root, app_factory):
     view = Planner(store).suggest("Открой Neural Tycoon")
     assert view.choose and {i.plan.op for i in view.items} == {Op.OPEN, Op.APP}
     assert [i.plan.op for i in Planner(store).suggest("Запусти Neural Tycoon").items] == [Op.APP]
+
+
+def test_project_cannot_silently_switch_editors(store, root, app_factory, executor, launcher):
+    stable = app_factory()
+    insiders = app_factory("Code - Insiders.exe", "VS Code Insiders")
+    project = store.save_project("Тест", root.id, root.path, stable.id)
+    with pytest.raises(ByteError) as err:
+        executor.execute(ActionPlan(Op.PROJECT, project.folder, insiders, project))
+    assert err.value.code == "project" and not launcher.calls
+
+
+def test_windows_launch_uses_distinct_arguments(monkeypatch, tmp_path):
+    from byte.windows import launcher
+
+    calls = []
+    adapter = launcher.WindowsLauncher()
+    monkeypatch.setattr(adapter, "_windows", lambda: None)
+    monkeypatch.setattr(launcher.subprocess, "Popen", lambda *a, **k: calls.append((a, k)))
+    exe = tmp_path / "VS Code" / "Code.exe"
+    folder = tmp_path / "Проект & заметки (1)"
+    adapter.launch(exe, folder)
+    ((args, kwargs),) = calls
+    assert args == ([str(exe), str(folder)],)
+    assert kwargs["executable"] == str(exe) and kwargs["shell"] is False
 
 
 def test_open_only_and_create_only(store, root, launcher, executor):

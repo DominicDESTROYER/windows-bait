@@ -1,10 +1,11 @@
 """Local settings. Removing a binding never deletes an application or user document."""
 
 from datetime import datetime
+from html import escape
 from pathlib import Path
 
-from PySide6.QtCore import QSize, QStandardPaths, Qt, Signal
-from PySide6.QtGui import QIcon
+from PySide6.QtCore import QRect, QRectF, QSize, QStandardPaths, Qt, Signal
+from PySide6.QtGui import QColor, QIcon, QPainter, QPen
 from PySide6.QtWidgets import (
     QButtonGroup,
     QComboBox,
@@ -17,6 +18,8 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QScrollArea,
     QStackedWidget,
+    QStyle,
+    QStyledItemDelegate,
     QVBoxLayout,
     QWidget,
 )
@@ -27,8 +30,8 @@ from byte.search.indexer import IndexService
 from byte.search.text import norm
 from byte.storage.database import Store
 from byte.ui.forms import AliasForm, ProjectForm, RootForm, choose_dir
-from byte.ui.theme import graphic
-from byte.ui.widgets import ask, brand, button, group, horizontal, label, tool
+from byte.ui.theme import INK, MUTED, SOFT, VIOLET, font, graphic
+from byte.ui.widgets import Dropdown, ask, brand, button, group, horizontal, label, tool
 from byte.windows.catalog import inspect_app, verify_app
 from byte.windows.filesystem import path_for, user_error
 from byte.windows.hotkey import Hotkey
@@ -41,8 +44,68 @@ PAGES = {
 }
 
 
-def inventory() -> QListWidget:
+class InventoryRow(QStyledItemDelegate):
+    """Keep long paths readable regardless of Windows' default item font."""
+
+    def paint(self, painter, option, index):
+        painter.save()
+        try:
+            rect = option.rect
+            selected = bool(option.state & QStyle.StateFlag.State_Selected)
+            hovered = bool(option.state & QStyle.StateFlag.State_MouseOver)
+            if selected or hovered:
+                painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+                painter.setPen(QPen(QColor("#E2DDFD" if selected else "#F7F7FB"), 1))
+                painter.setBrush(QColor(SOFT if selected else "#F7F7FB"))
+                painter.drawRoundedRect(QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5), 9, 9)
+            x, y = rect.x(), rect.y()
+            badge = index.data(Qt.ItemDataRole.DecorationRole)
+            badge.paint(painter, QRect(x + 12, y + 12, 36, 36))
+            title, _, path = index.data().partition("\n")
+            for value, top, face, color in (
+                (title, 8, font(14, True), VIOLET if selected else INK),
+                (path, 30, font(13), MUTED),
+            ):
+                painter.setFont(face)
+                painter.setPen(QColor(color))
+                box = QRect(x + 60, y + top, max(0, rect.width() - 72), 22)
+                elided = painter.fontMetrics().elidedText(
+                    value, Qt.TextElideMode.ElideMiddle, box.width()
+                )
+                painter.drawText(box, Qt.AlignmentFlag.AlignVCenter, elided)
+        finally:
+            painter.restore()
+
+
+class EmptyList(QFrame):
+    def __init__(self, symbol: str, title: str, hint: str):
+        super().__init__()
+        self.setObjectName("empty")
+        self.setMinimumHeight(180)
+        column = QVBoxLayout(self)
+        column.setContentsMargins(30, 18, 30, 18)
+        column.setSpacing(9)
+        column.addStretch()
+        picture = label()
+        picture.setPixmap(graphic(symbol, 56, tile=True))
+        column.addWidget(picture, 0, Qt.AlignmentFlag.AlignHCenter)
+        column.addWidget(label(title, "heading"), 0, Qt.AlignmentFlag.AlignHCenter)
+        self.hint = label(hint, "muted", wrap=True)
+        self.hint.setFixedWidth(390)
+        self.hint.setMinimumHeight(56)
+        self.hint.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
+        column.addWidget(self.hint, 0, Qt.AlignmentFlag.AlignHCenter)
+        column.addStretch()
+
+    def setText(self, text):
+        self.hint.setText(text)
+
+
+def inventory(title: str) -> QListWidget:
     widget = QListWidget()
+    widget.setAccessibleName(title)
+    widget.setItemDelegate(InventoryRow(widget))
+    widget.setMouseTracking(True)
     widget.setIconSize(QSize(36, 36))
     widget.setTextElideMode(Qt.TextElideMode.ElideMiddle)
     widget.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -59,12 +122,14 @@ def fill(widget: QListWidget, entries: list[tuple[str, str, str, str]], preferre
     for i, (key, symbol, name, path) in enumerate(entries):
         item = QListWidgetItem(QIcon(graphic(symbol, 36, tile=True)), f"{name}\n{path}")
         item.setData(Qt.ItemDataRole.UserRole, key)
+        item.setToolTip(f"<qt>{escape(path)}</qt>")
         item.setSizeHint(QSize(100, 60))
         widget.addItem(item)
         if key == prior:
             idx = i
     widget.blockSignals(False)
     widget.setCurrentRow(idx if entries else -1)
+    widget.setVisible(bool(entries))
 
 
 def selection(widget: QListWidget) -> str:
@@ -136,6 +201,12 @@ class Settings(QDialog):
         self._build_settings()
         self.select("roots")
 
+    def closeEvent(self, event):
+        # The close button and Esc must both return to the command window,
+        # including installations where a tray isn't available.
+        self.reject()
+        event.accept()
+
     def show_page(self, page: str = "roots"):
         self.reload()
         self.select(page)
@@ -186,6 +257,7 @@ class Settings(QDialog):
         for title, place in (
             ("Документы", QStandardPaths.StandardLocation.DocumentsLocation),
             ("Загрузки", QStandardPaths.StandardLocation.DownloadLocation),
+            ("Проекты", QStandardPaths.StandardLocation.HomeLocation),
         ):
             controls.addWidget(
                 button(
@@ -198,15 +270,18 @@ class Settings(QDialog):
         controls.addStretch()
         self.pause_button = tool("pause", "Приостановить индексирование", self.toggle_pause)
         controls.addWidget(self.pause_button)
-        controls.addWidget(tool("refresh", "Обновить индекс", self.refresh_index))
+        self.refresh_button = tool("refresh", "Обновить индекс", self.refresh_index)
+        controls.addWidget(self.refresh_button)
         page.addLayout(controls)
-        self.roots = inventory()
+        self.roots = inventory("Разрешённые папки")
         self.roots.currentRowChanged.connect(self._root_info)
         self.roots.itemDoubleClicked.connect(lambda _: self.edit_root())
-        self.root_empty = label(
-            "Пока нет папок. Выберите первую через системный диалог.", "muted", wrap=True
+        self.root_empty = EmptyList(
+            "folder-add",
+            "С какой папки начать?",
+            "Выберите папку выше и проверьте права. Пока список пуст, Байт не индексирует файлы.",
         )
-        page.addWidget(self.root_empty)
+        page.addWidget(self.root_empty, 1)
         page.addWidget(self.roots, 1)
         panel, content = group(7)
         self.permissions = label("", "heading", wrap=True)
@@ -223,7 +298,9 @@ class Settings(QDialog):
         actions.addWidget(self.open_root_button)
         actions.addStretch()
         actions.addWidget(self.revoke_button)
-        page.addLayout(actions)
+        self.root_actions = QWidget()
+        self.root_actions.setLayout(actions)
+        page.addWidget(self.root_actions)
 
     def refresh_roots(self, preferred: str = ""):
         from byte.ui.theme import icon
@@ -241,6 +318,9 @@ class Settings(QDialog):
         fill(self.roots, entries, preferred)
         self.root_empty.setVisible(not entries)
         self.root_panel.setVisible(bool(entries))
+        self.root_actions.setVisible(bool(entries))
+        self.pause_button.setVisible(bool(entries))
+        self.refresh_button.setVisible(bool(entries))
         self.pause_button.setIcon(icon("play" if self.index.paused else "pause"))
         self.pause_button.setToolTip(
             "Продолжить индексирование" if self.index.paused else "Приостановить индексирование"
@@ -351,20 +431,20 @@ class Settings(QDialog):
         self.scan_button = tool("refresh", "Проверить меню «Пуск» и реестр", self.discover.emit)
         controls.addWidget(self.scan_button)
         page.addLayout(controls)
-        self.apps = inventory()
+        self.apps = inventory("Каталог программ")
         self.apps.currentRowChanged.connect(self._app_info)
         self.apps.itemDoubleClicked.connect(lambda _: self.launch_app())
-        self.app_empty = label(
-            "Программа не найдена. Укажите установленный EXE вручную.", "muted", wrap=True
+        self.app_empty = EmptyList(
+            "apps", "Поиск программ", "Программа не найдена. Укажите установленный EXE вручную."
         )
-        page.addWidget(self.app_empty)
+        page.addWidget(self.app_empty, 1)
         page.addWidget(self.apps, 1)
         panel, details = group(8)
         self.app_panel = panel
         self.app_state = label("", "muted", wrap=True)
         details.addWidget(self.app_state)
         bindings = horizontal()
-        self.aliases = QComboBox()
+        self.aliases = Dropdown()
         self.aliases.setMinimumWidth(132)
         self.aliases.setSizeAdjustPolicy(
             QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
@@ -385,7 +465,9 @@ class Settings(QDialog):
         actions.addWidget(self.approve_button)
         actions.addStretch()
         actions.addWidget(self.remove_app_button)
-        page.addLayout(actions)
+        self.app_actions = QWidget()
+        self.app_actions.setLayout(actions)
+        page.addWidget(self.app_actions)
 
     def refresh_apps(self, preferred: str = ""):
         key = norm(self.app_filter.text())
@@ -401,6 +483,7 @@ class Settings(QDialog):
         fill(self.apps, entries, preferred)
         self.app_empty.setVisible(not entries)
         self.app_panel.setVisible(bool(entries))
+        self.app_actions.setVisible(bool(entries))
         self._app_info()
 
     def _app_info(self):
@@ -507,13 +590,15 @@ class Settings(QDialog):
         controls.addWidget(button("Добавить проект", self.add_project, "primary", "add"))
         controls.addStretch()
         page.addLayout(controls)
-        self.projects = inventory()
+        self.projects = inventory("Проекты")
         self.projects.currentRowChanged.connect(self._project_info)
         self.projects.itemDoubleClicked.connect(lambda _: self.open_project())
-        self.project_empty = label(
-            "Проектов пока нет. Сначала разрешите открытие папки проекта.", "muted", wrap=True
+        self.project_empty = EmptyList(
+            "project",
+            "Добавьте первый проект",
+            "Выберите папку и дайте ей короткое имя. Для проекта «Атлас» введите «Открой Атлас».",
         )
-        page.addWidget(self.project_empty)
+        page.addWidget(self.project_empty, 1)
         page.addWidget(self.projects, 1)
         self.project_info = label("", "muted", wrap=True)
         page.addWidget(self.project_info)
@@ -525,7 +610,9 @@ class Settings(QDialog):
         actions.addWidget(self.edit_project_button)
         actions.addStretch()
         actions.addWidget(self.remove_project_button)
-        page.addLayout(actions)
+        self.project_actions = QWidget()
+        self.project_actions.setLayout(actions)
+        page.addWidget(self.project_actions)
 
     def refresh_projects(self, preferred: str = ""):
         self.project_items = {p.id: p for p in self.store.projects()}
@@ -536,6 +623,8 @@ class Settings(QDialog):
             entries.append((p.id, "project", name, str(path)))
         fill(self.projects, entries, preferred)
         self.project_empty.setVisible(not entries)
+        self.project_actions.setVisible(bool(entries))
+        self.project_info.setVisible(bool(entries))
         self._project_info()
 
     def _project_info(self):

@@ -110,6 +110,7 @@ class Validator:
                         or not plan.app.vscode
                         or not plan.project
                         or plan.project.folder != ref
+                        or (plan.project.app_id and plan.project.app_id != plan.app.id)
                         or plan.project not in self.store.projects()
                     ):
                         raise ByteError("project", "Проверьте папку проекта и привязку VS Code.")

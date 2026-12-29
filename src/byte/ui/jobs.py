@@ -13,17 +13,27 @@ class Jobs(QObject):
     done = Signal(int, object)
     indexed = Signal()
 
-    def __init__(self):
+    def __init__(self, cleanup: Callable[[], None] | None = None):
         super().__init__()
+        self._cleanup = cleanup
         self._pool = ThreadPoolExecutor(max_workers=3, thread_name_prefix="byte-work")
         self._ids = itertools.count()
         self._handlers: dict[int, tuple[Callable, Callable]] = {}
         self.done.connect(self._receive, Qt.ConnectionType.QueuedConnection)
 
+    def _invoke(self, work: Callable):
+        try:
+            return work()
+        finally:
+            # sqlite3 connections must be closed in the thread that owns them.
+            # Thread-local destruction alone can leave a reference cycle until GC.
+            if self._cleanup:
+                self._cleanup()
+
     def run(self, work: Callable, success: Callable, error: Callable) -> Future:
         key = next(self._ids)
         self._handlers[key] = success, error
-        future = self._pool.submit(work)
+        future = self._pool.submit(self._invoke, work)
         future.add_done_callback(lambda result: self.done.emit(key, result))
         return future
 

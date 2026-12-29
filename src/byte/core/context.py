@@ -12,6 +12,7 @@ class Context:
     shown: tuple[FileRef, ...] = ()
     selected: FileRef | None = None
     project_id: str = ""
+    search_text: str = ""
 
 
 class Conversation:
@@ -28,11 +29,18 @@ class Conversation:
             self.clear()
         return self._context
 
-    def show(self, refs: tuple[FileRef, ...]) -> None:
-        self._context = Context(refs, None, self.snapshot().project_id)
+    def branch(self) -> "Conversation":
+        """Isolate a live edit without renewing the lifetime of the previous result."""
+        branch = Conversation(self._clock)
+        branch._context = self.snapshot()
+        branch._expires = self._expires
+        return branch
+
+    def show(self, refs: tuple[FileRef, ...], search_text: str = "") -> None:
+        self._context = Context(refs, None, self.snapshot().project_id, search_text)
         self._expires = self._clock() + 600
 
     def select(self, ref: FileRef, project_id: str = "") -> None:
         old = self.snapshot()
-        self._context = Context(old.shown, ref, project_id or old.project_id)
+        self._context = Context(old.shown, ref, project_id or old.project_id, old.search_text)
         self._expires = self._clock() + 600

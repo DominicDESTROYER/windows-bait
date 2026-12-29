@@ -173,6 +173,7 @@ QFrame#footer { background: #F8F8FC; border-bottom-left-radius: 18px;
 QFrame#query { background: #FCFCFF; border: 2px solid #8170E8; border-radius: 13px; }
 QLineEdit#command { background: transparent; border: 0; padding: 0; font-size: 18px; }
 QFrame#panel { background: #F8F8FD; border-radius: 12px; border: 1px solid #E9E9F3; }
+QFrame#empty { background: #FAFAFE; border-radius: 14px; border: 1px dashed #D9DAE8; }
 QFrame#divider { background: #E8E8F0; border: 0; }
 QFrame#sidebar { background: #F7F7FC; border-right: 1px solid #EAEAF1; }
 QPushButton, QToolButton { border-radius: 8px; padding: 7px 13px; min-height: 20px;
@@ -196,11 +197,13 @@ QToolButton { background: transparent; border: 1px solid transparent; padding: 4
 QToolButton:hover { background: #ECECF5; border: 1px solid transparent; }
 QLineEdit, QComboBox, QPlainTextEdit, QKeySequenceEdit { color: #222536; background: #FFFFFF;
         padding: 8px 10px; border: 1px solid #D9DAE7; border-radius: 8px;
-        min-height: 19px; font-size: 14px; }
+        font-size: 14px; }
+QLineEdit, QComboBox, QKeySequenceEdit { min-height: 19px; }
 QLineEdit:focus, QPlainTextEdit:focus, QComboBox:focus { border-color: #705AE1; }
 QLineEdit:disabled, QComboBox:disabled { background: #F8F8FC; color: #777D90; }
 QComboBox { padding-right: 24px; }
 QComboBox::drop-down { border: none; width: 25px; }
+QComboBox::down-arrow { width: 0; height: 0; }
 QComboBox QAbstractItemView { background: white; color: #23253A; padding: 4px; }
 QPlainTextEdit[readOnly="true"] { background: #F8F8FC; }
 QCheckBox { spacing: 7px; color: #32354B; min-height: 24px; }
@@ -208,12 +211,10 @@ QCheckBox::indicator { width: 17px; height: 17px; }
 QCheckBox:disabled { color: #8A8DA0; }
 QListWidget { background: white; border: 1px solid #E6E6EF; border-radius: 10px;
             padding: 5px; outline: 0; }
-QListWidget::item { border-radius: 7px; padding: 6px 9px; border: 1px solid transparent; }
-QListWidget::item:hover { background: #F7F7FD; }
-QListWidget::item:selected { background: #EFECFF; color: #302175; border: 1px solid #E3DEFE; }
 QScrollArea { border: none; background: transparent; }
 QScrollBar:vertical { width: 9px; background: transparent; margin: 0; }
 QScrollBar::handle:vertical { background: #D8D8E5; border-radius: 4px; min-height: 28px; }
+QScrollBar::handle:vertical:disabled { background: transparent; }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
 QMenu { padding: 5px; background: white; border: 1px solid #E1E2ED; }
 QMenu::item { padding: 7px 19px 7px 25px; border-radius: 5px; }

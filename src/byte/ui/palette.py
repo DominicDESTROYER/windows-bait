@@ -24,7 +24,6 @@ from byte.ai.rules import Choice, Planner, Suggestions
 from byte.core.context import Conversation
 from byte.core.executor import CREATION, Executor
 from byte.core.types import ActionPlan, ByteError, Op, Preview, Result, Template
-from byte.search.text import norm
 from byte.storage.database import Store
 from byte.ui.forms import CreateForm, path_box
 from byte.ui.jobs import Jobs
@@ -70,6 +69,8 @@ class Palette(QWidget):
         self.planner = Planner(store)
         self.tray = tray
         self.memory = Conversation()
+        self._edit_memory = self.memory.branch()
+        self._previous_text = ""
         self.rows: list[OptionRow] = []
         self.actions: list[Callable] = []
         self.selected = -1
@@ -122,6 +123,7 @@ class Palette(QWidget):
         field.setContentsMargins(18, 0, 18, 0)
         frame = QFrame()
         frame.setObjectName("query")
+        frame.setFixedHeight(54)
         edit = horizontal(12)
         edit.setContentsMargins(15, 9, 10, 9)
         frame.setLayout(edit)
@@ -275,6 +277,10 @@ class Palette(QWidget):
         self.selected = index % len(self.rows)
         for i, row in enumerate(self.rows):
             row.setChecked(i == self.selected)
+        if self.mode == "suggestions" and self.view.listing:
+            ref = self.view.items[self.selected].plan.target
+            if ref:
+                self.memory.select(ref)
         self.area.ensureWidgetVisible(self.rows[self.selected], 0, 3)
 
     def _activate(self, index: int):
@@ -306,6 +312,8 @@ class Palette(QWidget):
         self.command.setFocus()
 
     def home(self):
+        self._previous_text = ""
+        self._edit_memory = self.memory.branch()
         self._stage("home")
         self.view = Suggestions()
         roots = self.store.roots()
@@ -364,6 +372,12 @@ class Palette(QWidget):
         if not text.strip():
             self.home()
             return
+        # A slow "Открой второй" may produce many temporary search results.
+        # Interpret the entire edit against the order seen before the first key.
+        prev = self._previous_text
+        if not prev or not (text.startswith(prev) or prev.startswith(text)):
+            self._edit_memory = self.memory.branch()
+        self._previous_text = text
         self.mode = "waiting"
         self.area.widget().setEnabled(False)
         self.clear_button.show()
@@ -376,7 +390,7 @@ class Palette(QWidget):
             return
         request_id = self._query_id
         cancel = self._cancel = threading.Event()
-        context = self.memory.snapshot()
+        context = self._edit_memory.snapshot()
         self.mode = "loading"
 
         def ready(view: Suggestions):
@@ -384,6 +398,7 @@ class Palette(QWidget):
                 return
             submit = self._enter_pending
             self._enter_pending = False
+            self.memory = self._edit_memory.branch()
             self.show_view(view)
             if submit:
                 self._enter()
@@ -400,8 +415,8 @@ class Palette(QWidget):
     def show_view(self, view: Suggestions):
         self._stage("suggestions")
         self.view = view
-        if view.listing and view.items:
-            self.memory.show(view.refs)
+        if view.listing:
+            self.memory.show(view.refs, self.command.text())
         if not view.items:
             self._empty(view)
             return
@@ -435,7 +450,7 @@ class Palette(QWidget):
         self._footer("Выбрать" if view.choose else "Выполнить", "Назад")
 
     def _empty(self, view: Suggestions):
-        if norm(self.command.text()) == "очистить контекст":
+        if view.action == "clear_context":
             self.primary = self.clear_context
             message = "Очистить список последних результатов и незавершённый план?"
             caption = "Очистить"
@@ -455,6 +470,9 @@ class Palette(QWidget):
                 self.primary = lambda: self.compose(view.action == "folder")
             elif view.action == "refresh":
                 self.primary = self.retry_query
+                # The worker may have finished between the query and its queued UI callback.
+                if not any(s.state in {"pending", "scanning"} for s in self.store.states()):
+                    QTimer.singleShot(0, self.index_updated)
         self._message("search", message)
         if self.primary:
             self.body.addWidget(
@@ -636,10 +654,21 @@ class Palette(QWidget):
         self.perform(ActionPlan(Op.OPEN, preview.conflict))
 
     def show_result(self, result: Result, plan: ActionPlan):
+        self._previous_text = ""
         self._stage("result")
         self._message("warning" if result.warning else "check", result.message, result.warning)
         if result.target:
-            self.memory.select(result.target, plan.project.id if plan.project else "")
+            project_id = plan.project.id if plan.project else ""
+            if not project_id and result.target.is_dir and plan.op == Op.OPEN:
+                matching = [
+                    p.id
+                    for p in self.store.projects()
+                    if p.folder.identity == result.target.identity
+                    and p.folder.root_id == result.target.root_id
+                ]
+                if len(matching) == 1:
+                    project_id = matching[0]
+            self.memory.select(result.target, project_id)
             try:
                 root = self.store.root(result.target.root_id)
                 self.body.addWidget(path_box(str(path_for(root, result.target.relative))))
@@ -674,7 +703,16 @@ class Palette(QWidget):
         row.addWidget(button("Назад", self.cancel_plan))
         if error.code in {"changed", "missing"}:
             self.refresh_requested.emit()
-            self.primary = self.retry_query
+            previous = self.memory.snapshot()
+            if plan and plan.target in previous.shown and previous.search_text:
+
+                def rerun_search():
+                    self.reset()
+                    self.prefill(previous.search_text)
+
+                self.primary = rerun_search
+            else:
+                self.primary = self.retry_query
             caption = "Обновить результаты"
         elif error.code in {"name", "format", "conflict"} and plan and plan.op in CREATION:
             self.primary = lambda: self.compose(plan.op == Op.FOLDER, plan)
@@ -696,6 +734,11 @@ class Palette(QWidget):
         self._footer(caption, "Назад")
         self.command.setFocus()
         self.command.selectAll()
+
+    def index_updated(self):
+        # Never change an existing list under the user's cursor, or re-submit Enter.
+        if self.isVisible() and self.mode == "suggestions" and self.view.action == "refresh":
+            self.retry_query()
 
     def retry_query(self):
         if self.command.text().strip():
@@ -765,6 +808,8 @@ class Palette(QWidget):
 
     def clear_context(self):
         self.memory.clear()
+        self._edit_memory.clear()
+        self._previous_text = ""
         if self._busy:
             self._invalidate()
         else:

@@ -4,7 +4,6 @@ from pathlib import Path
 
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QDialog,
     QFileDialog,
     QLineEdit,
@@ -16,7 +15,7 @@ from PySide6.QtWidgets import (
 from byte.core.types import ActionPlan, ByteError, Creation, Op, Project, Rights, Root, Template
 from byte.search.text import alias_key
 from byte.storage.database import Store
-from byte.ui.widgets import ask, button, group, horizontal, label, tool
+from byte.ui.widgets import Dropdown, ask, button, group, horizontal, label, tool
 from byte.windows.filesystem import check_name, folder_ref, path_for, user_error
 
 
@@ -68,6 +67,8 @@ class Form(QDialog):
         self.body.addWidget(label(title, "overline"))
         widget.setAccessibleName(title)
         self.body.addWidget(widget)
+        if isinstance(widget, QLineEdit) and widget is getattr(self, "name", None):
+            widget.setFocus()
 
     def save(self):
         try:
@@ -189,7 +190,7 @@ class ProjectForm(Form):
             self.path = path_for(store.root(existing.folder.root_id), existing.folder.relative)
             self.path_value.setPlainText(str(self.path))
         self.body.addWidget(self.path_value)
-        self.editor = QComboBox()
+        self.editor = Dropdown()
         self.editor.addItem("Проводник", "")
         for app in store.apps():
             if app.vscode and app.approved:
@@ -266,7 +267,7 @@ class CreateForm(Form):
         self.name.setPlaceholderText("ЛР4" if directory else "Идеи")
         self.name.setMaxLength(255)
         self.field("Имя", self.name)
-        self.where = QComboBox()
+        self.where = Dropdown()
         self.roots = [r for r in store.roots() if r.rights.create]
         for root in self.roots:
             self.where.addItem(root.name, root.id)
@@ -285,12 +286,12 @@ class CreateForm(Form):
         path_row.addWidget(tool("folder", "Выбрать подпапку", self.browse))
         self.body.addLayout(path_row)
         self.open = QCheckBox("Открыть после создания")
-        self.format = QComboBox()
+        self.format = Dropdown()
         self.format.addItems(["Markdown (.md)", "Текст (.txt)"])
         self.format.setCurrentIndex(
             1 if creation and creation.name.casefold().endswith(".txt") else 0
         )
-        self.template = QComboBox()
+        self.template = Dropdown()
         for option in Template:
             self.template.addItem(option.value)
         self.template.setCurrentText(creation.template.value if creation else Template.NOTE.value)

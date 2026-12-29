@@ -5,6 +5,7 @@ from PySide6.QtCore import QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (
     QAbstractButton,
+    QComboBox,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -18,6 +19,22 @@ from PySide6.QtWidgets import (
 )
 
 from byte.ui.theme import INK, MUTED, SOFT, VIOLET, cat, font, graphic, icon
+
+
+class Dropdown(QComboBox):
+    """Keep the arrow visible under Fusion with the application's field outline."""
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pen = QPen(QColor(VIOLET if self.hasFocus() else MUTED), 1.6)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        painter.setPen(pen)
+        x, y = self.width() - 17, self.height() // 2
+        painter.drawLine(x - 4, y - 2, x, y + 2)
+        painter.drawLine(x, y + 2, x + 4, y - 2)
+        painter.end()
 
 
 def label(text: str = "", role: str = "", *, wrap: bool = False) -> QLabel:

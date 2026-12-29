@@ -90,7 +90,7 @@ def verify(ref: FileRef, info: os.stat_result) -> None:
 
 
 @contextmanager
-def _windows_pin(path: Path) -> Iterator[None]:
+def _windows_pin(path: Path, *, directory: bool = True) -> Iterator[None]:
     """Pin this component against rename/delete. Never follow a final reparse point."""
     import ctypes
     from ctypes import wintypes
@@ -111,9 +111,12 @@ def _windows_pin(path: Path) -> Iterator[None]:
     close.argtypes = (wintypes.HANDLE,)
     query = kernel.GetFileInformationByHandleEx
     query.argtypes = (wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD)
-    # FILE_READ_ATTRIBUTES, share read/write but not delete, OPEN_EXISTING,
-    # FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT
-    handle = create(str(path), 0x80, 3, None, 3, 0x02200000, None)
+    # A metadata-only handle (0x80) does not participate in share checks. Include
+    # FILE_TRAVERSE on directories and FILE_READ_DATA on regular files. Share
+    # reads only on directories to prevent reparse edits and rename while in use.
+    # OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT.
+    access = 0x80 | (0x20 if directory else 0x01)
+    handle = create(str(path), access, 1 if directory else 3, None, 3, 0x02200000, None)
     if handle == wintypes.HANDLE(-1).value:
         raise ctypes.WinError(ctypes.get_last_error())
     try:
@@ -146,7 +149,7 @@ def pinned_directory(path: Path, root: Root | None = None) -> Iterator[int | Non
                 flags = os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, "O_PATH", os.O_RDONLY)
                 try:
                     fd = os.open(part, flags, dir_fd=fd)
-                except (NotADirectoryError, OSError) as exc:
+                except OSError as exc:
                     if exc.errno in {errno.ENOTDIR, errno.ELOOP}:
                         raise ByteError("link", "Ожидалась папка без ссылок.") from exc
                     raise
@@ -173,7 +176,7 @@ def checked(root: Root, ref: FileRef) -> Iterator[Path]:
         with ExitStack() as stack:
             stack.enter_context(pinned_directory(path if ref.is_dir else path.parent, root))
             if not ref.is_dir and os.name == "nt":
-                stack.enter_context(_windows_pin(path))
+                stack.enter_context(_windows_pin(path, directory=False))
             verify(ref, path.lstat())
             yield path
     except FileNotFoundError as exc:
@@ -264,5 +267,5 @@ def pinned_file(path: Path) -> Iterator[None]:
     with ExitStack() as stack:
         stack.enter_context(pinned_directory(path.parent))
         if os.name == "nt":
-            stack.enter_context(_windows_pin(path))
+            stack.enter_context(_windows_pin(path, directory=False))
         yield
