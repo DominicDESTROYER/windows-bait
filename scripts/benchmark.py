@@ -24,9 +24,10 @@ def stats(measurements: list[float]) -> dict[str, float]:
     }
 
 
-def gui_benchmark(store, runs):
+def gui_benchmark(store, queries, runs):
     start = perf_counter()
     from PySide6 import __version__
+    from PySide6.QtCore import QEventLoop, Qt, QTimer
     from PySide6.QtWidgets import QApplication
 
     from byte.core.executor import Executor
@@ -37,7 +38,7 @@ def gui_benchmark(store, runs):
 
     app = QApplication([])
     apply_theme(app)
-    jobs = Jobs()
+    jobs = Jobs(store.close)
     palette = Palette(store, Executor(store, WindowsLauncher()), jobs, tray=False)
     timings = []
     for _ in range(runs + 1):
@@ -49,6 +50,32 @@ def gui_benchmark(store, runs):
         palette.hide()
         app.processEvents()
         start = perf_counter()
+    # Include the 110 ms debounce, the worker, the queued callback and actual row painting.
+    # This never presses Enter or delegates a document to the operating system.
+    palette.present()
+    app.processEvents()
+    loop = QEventLoop()
+    timeout = QTimer()
+    timeout.setSingleShot(True)
+    timeout.timeout.connect(loop.quit)
+    jobs.done.connect(loop.quit, Qt.ConnectionType.QueuedConnection)
+    live = []
+    for i in range(-1, runs):
+        timeout.start(30_000)
+        start = perf_counter()
+        palette.command.setText(queries[i % len(queries)])
+        loop.exec()
+        if not timeout.isActive():
+            raise RuntimeError("The live query timed out")
+        timeout.stop()
+        app.processEvents()
+        palette.repaint()
+        elapsed = (perf_counter() - start) * 1000
+        assert palette.mode == "suggestions" and len(palette.rows) == 5
+        assert all(row.isVisible() for row in palette.rows)
+        if i >= 0:
+            live.append(elapsed)
+    palette.hide()
     app.removeEventFilter(palette)
     jobs.close()
     return {
@@ -56,6 +83,7 @@ def gui_benchmark(store, runs):
         "platform_plugin": app.platformName(),
         "import_to_first_paint_ms": round(timings[0], 2),
         "warm_show": stats(timings[1:]),
+        "query_to_five_painted_rows": stats(live),
     }
 
 
@@ -110,7 +138,7 @@ def run(files: int, runs: int, gui: bool) -> dict:
                 assert len(hits.items) == 5
             report["query_to_five_choices"] = stats(measurements)
             if gui:
-                report["gui"] = gui_benchmark(store, runs)
+                report["gui"] = gui_benchmark(store, queries, runs)
         finally:
             store.close()
     return report
