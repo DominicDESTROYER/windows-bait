@@ -287,7 +287,8 @@ class Planner:
             and not re.search(r"\bпоследние\b", text, re.I)
             and (len(hits) == 1 or hits[0].ref.mtime_ns > hits[1].ref.mtime_ns)
         )
-        choose = find or scanning or not (strict_latest if query.latest else unique_exact)
+        incomplete = scanning or any(s.state == "stale" for s in states)
+        choose = find or incomplete or not (strict_latest if query.latest else unique_exact)
         label = "По дате изменения" if query.latest else "Поиск по именам"
         if hits[0].fuzzy:
             label = "Похожие имена"

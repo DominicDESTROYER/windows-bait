@@ -290,3 +290,51 @@ def test_settings_closing_emits_navigation_signal(qtbot, store, palette):
     with qtbot.waitSignal(settings.finished, timeout=1000):
         qtbot.keyClick(settings, Qt.Key.Key_Escape)
     assert not settings.isVisible()
+
+
+def test_runtime_tray_pause_revoke_and_session_lock(
+    qtbot, qapp, store, root, launcher, monkeypatch
+):
+    from byte.ui import runtime
+
+    monkeypatch.setattr(runtime, "discover", lambda *args: 0)
+    monkeypatch.setattr(runtime, "WindowsLauncher", lambda: launcher)
+    monkeypatch.setattr(runtime.QSystemTrayIcon, "isSystemTrayAvailable", lambda: False)
+    monkeypatch.setattr("byte.ui.settings.ask", lambda *args: True)
+    store.put("hotkey_off", "1")
+    (root.path / "Лекция.pdf").touch()
+    original_quit = qapp.quitOnLastWindowClosed()
+    session = runtime.Runtime(qapp, store)
+    try:
+        session.start()
+        qtbot.waitUntil(lambda: store.states()[0].state == "ready")
+        session.palette.hide()
+        session.open_action.trigger()
+        qtbot.waitUntil(session.palette.isVisible)
+        session.pause_action.trigger()
+        assert session.index.paused and "Продолжить" in session.pause_action.text()
+        session.pause_action.trigger()
+        assert not session.index.paused and "Приостановить" in session.pause_action.text()
+        submit(qtbot, session.palette, "Найди PDF", "suggestions")
+        assert session.palette.memory.snapshot().shown
+        session.host.locked.emit()
+        assert not session.palette.memory.snapshot().shown
+        submit(qtbot, session.palette, "Создай заметку План", "preview")
+        old = session.palette.preview
+        qtbot.mouseClick(session.palette.gear, CLICK)
+        qtbot.waitUntil(session.settings.isVisible)
+        qtbot.mouseClick(session.settings.revoke_button, CLICK)
+        assert not store.roots() and session.settings.root_empty.isVisible()
+        assert (
+            not session.settings.roots.isVisible() and not session.settings.root_actions.isVisible()
+        )
+        session.settings.accept()
+        qtbot.waitUntil(session.palette.isVisible)
+        assert session.palette.mode == "home" and not old.path.exists()
+        assert store.db.execute("SELECT COUNT(*) FROM files").fetchone()[0] == 0
+        assert not launcher.calls
+    finally:
+        session.close()
+        qapp.setQuitOnLastWindowClosed(original_quit)
+        session.deleteLater()
+    assert not session.index._thread.is_alive()

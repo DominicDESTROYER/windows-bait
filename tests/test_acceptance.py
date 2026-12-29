@@ -146,6 +146,9 @@ def test_t05_link_swap_after_preview(tmp_path, root, store, executor, launcher):
         nested.symlink_to(outside, target_is_directory=True)
     except OSError as exc:
         pytest.skip(f"Windows needs developer mode for symlinks: {exc}")
+    if not nested.is_symlink() or not nested.exists():
+        pytest.skip("This filesystem did not create an actual symbolic link")
+    assert nested.samefile(outside)
     with pytest.raises(ByteError):
         executor.confirm(preview)
     assert not (outside / "Идеи.md").exists()

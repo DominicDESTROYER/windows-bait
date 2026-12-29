@@ -46,12 +46,29 @@ def scan(
     root: Root,
     cancelled: Callable[[], bool] = lambda: False,
     watch: DirectoryWatch | None = None,
+    started: Callable[[], None] = lambda: None,
 ) -> bool:
     """Reconcile a root in bounded commits. No document is opened or read."""
     generation = store.start_scan(root)
     if generation is None:
         return False
+    try:
+        started()
+        return _reconcile(store, root, generation, cancelled, watch)
+    except Exception as exc:
+        # A failed batch must not leave the settings page saying "scanning" indefinitely.
+        # Never put raw Python or SQLite errors in the index.
+        store.finish_scan(root, generation, "stale", f"Сбой обновления. {user_error(exc)}")
+        raise
 
+
+def _reconcile(
+    store: Store,
+    root: Root,
+    generation: int,
+    cancelled: Callable[[], bool],
+    watch: DirectoryWatch | None,
+) -> bool:
     def end(state: str, reason: str = "") -> bool:
         valid = store.finish_scan(root, generation, state, reason)
         return valid and state == "ready"
@@ -195,7 +212,7 @@ class IndexService:
                         except (ByteError, OSError):
                             watch = None
                         try:
-                            ready = scan(self.store, root, self._cancelled, watch)
+                            ready = scan(self.store, root, self._cancelled, watch, self.on_change)
                         except Exception:
                             # A new generation on the next pass reconciles partial batches.
                             ready = False

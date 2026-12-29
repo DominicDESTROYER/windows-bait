@@ -62,6 +62,33 @@ def test_windows_pins_refuse_parent_rename(tmp_path):
     folder.rename(new)
 
 
+def test_t05_windows_junction_is_not_an_allowed_folder(root, tmp_path, launcher, executor, store):
+    """NTFS junctions work without granting the tests any extra privileges."""
+    import _winapi
+
+    from byte.ai.rules import Planner
+    from byte.core.types import ByteError
+    from byte.search.indexer import scan
+    from byte.windows.filesystem import folder_ref
+
+    outside = tmp_path / "Вне корня"
+    outside.mkdir()
+    (outside / "Конфиденциально.pdf").touch()
+    link = root.path / "Соединение"
+    try:
+        _winapi.CreateJunction(str(outside), str(link))
+    except OSError as exc:
+        pytest.skip(f"NTFS directory junctions unavailable: {exc}")
+    if not link.is_junction():
+        pytest.skip("This filesystem did not create an NTFS junction")
+    assert link.samefile(outside)
+    assert scan(store, root)
+    assert not Planner(store).suggest("Найди Конфиденциально").items
+    with pytest.raises(ByteError):
+        folder_ref(root, link)
+    assert not launcher.calls
+
+
 def test_duplicate_activates_first_instance(tmp_path, qtbot):
     from byte.ui.runtime import Instance
 

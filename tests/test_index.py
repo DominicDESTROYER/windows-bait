@@ -173,6 +173,26 @@ def test_unavailable_root_keeps_index_but_is_not_returned(store, root, tmp_path)
     assert names(store, "Смета") == ["Смета.xlsx"]
 
 
+def test_failed_batch_reports_stale_state_and_recovers(store, root, monkeypatch):
+    (root.path / "Лекция.pdf").touch()
+    assert scan(store, root)
+    states = []
+
+    def fail(*args):
+        raise RuntimeError("sensitive diagnostic")
+
+    with monkeypatch.context() as local:
+        local.setattr(store, "batch", fail)
+        with pytest.raises(RuntimeError):
+            scan(store, root, started=lambda: states.append(store.states()[0].state))
+    state = store.states()[0]
+    assert states == ["scanning"] and state.state == "stale"
+    assert "sensitive" not in state.detail and "Сбой" in state.detail
+    assert Planner(store).suggest("Открой Лекция.pdf").choose
+    assert scan(store, root)
+    assert store.states()[0].state == "ready" and not store.states()[0].detail
+
+
 def test_background_reconciliation_pause_resume(store, root):
     changed = threading.Event()
     service = IndexService(store, changed.set, interval=0.15, fallback=0.10, poll=0.02)
