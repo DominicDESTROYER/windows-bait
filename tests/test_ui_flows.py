@@ -354,3 +354,67 @@ def test_scenario_key_diff_does_not_reuse_wm_hotkey():
     assert keys.target(next(iter(backend.keys))) == "c"
     keys.close()
     assert not backend.keys
+
+
+def test_player_selection_keeps_report_and_retries_only_music(session, qtbot):
+    from byte.core.templates import REST
+
+    hub = session.runner.services.music
+    player = Player()
+    hub.attach(player)
+    entry = session.runner.library.save(Entry(REST, {}))
+    p = session.palette
+    session.activate(entry.scenario.id)
+    qtbot.waitUntil(lambda: p.mode == "plan")
+    qtbot.keyClick(p.command, ENTER)
+    qtbot.waitUntil(lambda: p.mode == "report")
+    report = p.flow.last_report
+    assert report.state == "partial" and len(session.runner.services.alarms.pending()) == 1
+    assert not player.controlled
+    session.open_settings("music")
+    m = session.settings.music_page
+    m.devices()
+    qtbot.waitUntil(lambda: not m.locked)
+    m.pick.click()
+    qtbot.waitUntil(lambda: not m.locked)
+    session.settings.accept()
+    assert p.mode == "report" and p.flow.last_report is report
+    p.flow.retry(report, 0)
+    qtbot.waitUntil(lambda: p.mode == "plan")
+    assert len(p.flow.approved.steps) == 1 and not player.controlled
+    qtbot.keyClick(p.command, ENTER)
+    qtbot.waitUntil(lambda: p.mode == "report")
+    assert p.flow.last_report.state == "done" and player.controlled == [
+        ("pause", "desktop", {"paused": True})
+    ]
+    assert len(session.runner.services.alarms.pending()) == 1
+
+
+def test_new_player_invalidates_confirmation_then_refreshes_plan(session, qtbot):
+    from byte.core.templates import REST
+
+    hub = session.runner.services.music
+    player = Player()
+    hub.attach(player)
+    hub.select("yandex", "desktop")
+    entry = session.runner.library.save(Entry(REST, {}))
+    p = session.palette
+    session.activate(entry.scenario.id)
+    qtbot.waitUntil(lambda: p.mode == "plan")
+    stale = p.flow.approved
+    assert stale.steps[0].action.service.device == "desktop"
+    session.open_settings("music")
+    player.switch()
+    m = session.settings.music_page
+    m.devices()
+    qtbot.waitUntil(lambda: not m.locked)
+    m.pick.click()
+    qtbot.waitUntil(lambda: not m.locked)
+    assert not p.flow.approved
+    with pytest.raises(ByteError):
+        session.runner.run(stale)
+    session.settings.accept()
+    qtbot.waitUntil(lambda: p.mode == "plan")
+    assert p.flow.approved is not stale
+    assert p.flow.approved.steps[0].action.service.device == "phone"
+    assert not player.controlled and not session.runner.services.alarms.pending()

@@ -1,0 +1,153 @@
+{
+  "environment": "simulation",
+  "live_account": false,
+  "network_requests": 0,
+  "trials": [
+    {
+      "provider": "yandex",
+      "client_type": "desktop",
+      "catalog": "ok",
+      "playlists": "ok",
+      "commands": {
+        "music.state": {
+          "result": "confirmed",
+          "writes": 0
+        },
+        "music.pause": {
+          "result": "confirmed",
+          "writes": 1
+        },
+        "music.resume": {
+          "result": "confirmed",
+          "writes": 1
+        },
+        "music.next": {
+          "result": "confirmed",
+          "writes": 1
+        },
+        "music.previous": {
+          "result": "confirmed",
+          "writes": 1
+        },
+        "music.volume": {
+          "result": "confirmed",
+          "writes": 1
+        },
+        "music.play_context": {
+          "result": "link",
+          "writes": 0
+        }
+      }
+    },
+    {
+      "provider": "yandex",
+      "client_type": "phone",
+      "catalog": "ok",
+      "playlists": "ok",
+      "commands": {
+        "music.state": {
+          "result": "confirmed",
+          "writes": 0
+        },
+        "music.pause": {
+          "result": "confirmed",
+          "writes": 1
+        },
+        "music.resume": {
+          "result": "confirmed",
+          "writes": 1
+        },
+        "music.next": {
+          "result": "confirmed",
+          "writes": 1
+        },
+        "music.previous": {
+          "result": "confirmed",
+          "writes": 1
+        },
+        "music.volume": {
+          "result": "unsupported",
+          "writes": 0
+        },
+        "music.play_context": {
+          "result": "link",
+          "writes": 0
+        }
+      }
+    },
+    {
+      "provider": "spotify",
+      "client_type": "desktop",
+      "catalog": "ok",
+      "playlists": "ok",
+      "commands": {
+        "music.state": {
+          "result": "confirmed",
+          "writes": 0
+        },
+        "music.pause": {
+          "result": "confirmed",
+          "writes": 1
+        },
+        "music.resume": {
+          "result": "confirmed",
+          "writes": 1
+        },
+        "music.next": {
+          "result": "confirmed",
+          "writes": 1
+        },
+        "music.previous": {
+          "result": "confirmed",
+          "writes": 1
+        },
+        "music.volume": {
+          "result": "confirmed",
+          "writes": 1
+        },
+        "music.play_context": {
+          "result": "confirmed",
+          "writes": 1
+        }
+      },
+      "context_probe": "confirmed"
+    },
+    {
+      "provider": "spotify",
+      "client_type": "phone",
+      "catalog": "ok",
+      "playlists": "ok",
+      "commands": {
+        "music.state": {
+          "result": "confirmed",
+          "writes": 0
+        },
+        "music.pause": {
+          "result": "confirmed",
+          "writes": 1
+        },
+        "music.resume": {
+          "result": "confirmed",
+          "writes": 1
+        },
+        "music.next": {
+          "result": "confirmed",
+          "writes": 1
+        },
+        "music.previous": {
+          "result": "confirmed",
+          "writes": 1
+        },
+        "music.volume": {
+          "result": "unsupported",
+          "writes": 0
+        },
+        "music.play_context": {
+          "result": "confirmed",
+          "writes": 1
+        }
+      },
+      "context_probe": "confirmed"
+    }
+  ]
+}

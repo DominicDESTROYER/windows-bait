@@ -58,6 +58,7 @@ class Settings(QDialog):
     scenario = Signal(object)
     command = Signal(object)
     music_item = Signal(object)
+    player_changed = Signal()
     prefill = Signal(str)
     reset_requested = Signal()
 

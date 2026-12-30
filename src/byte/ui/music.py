@@ -353,12 +353,19 @@ class MusicPage(Page):
         QGuiApplication.clipboard().setText(self.table.toPlainText())
         self.notice.setText("Отчёт скопирован.")
 
-    def record(self, operation, result):
-        selected, screen = self.hub.selection(self.name)
-        kind = next((d.kind for d, caps in self.current if d.id == selected), "")
+    def trial(self, plan, result):
+        service = plan.service
+        if service.account and service.account == self.hub.account(service.provider):
+            self.record(TITLES[plan.op], result, provider=service.provider, device=service.device)
+
+    def record(self, operation, result, *, provider=None, device=None):
+        name = provider or self.name
+        selected = self.hub.selection(name)[0] if device is None else device
+        kind = next(
+            (d.kind for d, caps in self.current if name == self.name and d.id == selected), ""
+        )
         # No account, device name, playlist, request, token or catalog details in the report.
-        device = (self.name, selected)
-        group = self.matrix.setdefault(device, {"kind": kind})
+        group = self.matrix.setdefault((name, selected), {"kind": kind})
         if kind:
             group["kind"] = kind
         group[operation] = result
@@ -370,7 +377,12 @@ class MusicPage(Page):
             if self.name == "yandex"
             else "Spotify · Web API + PKCE"
         ]
-        for i, ((provider, device), trial) in enumerate(self.matrix.items(), 1):
+        number = 0
+        operations = [
+            TITLES[op]
+            for op in (Op.STATE, Op.PAUSE, Op.RESUME, Op.NEXT, Op.PREVIOUS, Op.VOLUME, Op.PLAY)
+        ]
+        for (provider, device), trial in self.matrix.items():
             if provider != self.name:
                 continue
             if device:
@@ -389,12 +401,19 @@ class MusicPage(Page):
                     "web",
                 }:
                     kind = "плеер"
-                rows.append(f"\nКлиент {i} · {kind}")
+                number += 1
+                rows.append(f"\nКлиент {number} · {kind}")
             else:
                 rows.append("\nПодключение")
             for operation, result in trial.items():
-                if operation != "kind":
+                if operation != "kind" and (not device or operation not in operations):
                     rows.append(f"{operation}  —  {result}")
+            if device:
+                for operation in operations:
+                    empty = "проверка не проводилась"
+                    if operation == TITLES[Op.PLAY] and provider == "yandex":
+                        empty = "доступна только ссылка"
+                    rows.append(f"{operation}  —  {trial.get(operation, empty)}")
         if len(rows) == 1:
             rows.append("\nДействия ещё не проверены.")
         rows.append("\nПодтверждение старта плейлиста проверяется отдельно.")
@@ -412,6 +431,7 @@ class MusicPage(Page):
         if self.locked:
             return
         active = self.closed
+        device = self.hub.selection(self.name)[0] if caption in TITLES.values() else None
         self.busy(True)
         self.notice.setText("Проверяю · " + caption)
 
@@ -420,12 +440,12 @@ class MusicPage(Page):
                 return
             self.busy(False)
             if isinstance(value, ByteError):
-                self.record(caption, value.code)
+                self.record(caption, value.code, device=device)
                 self.notice.setText(str(value))
                 if value.code in {"device_changed", "device", "auth", "permission"}:
                     self.controls()
                 return
-            self.record(caption, "подтверждено")
+            self.record(caption, "подтверждено", device=device)
             try:
                 done(value)
             except ByteError as exc:
@@ -491,7 +511,7 @@ class MusicPage(Page):
         self.session = None
         if connected:
             self.record("Вход", "подтверждено")
-            self.owner.changed.emit()
+            self.owner.player_changed.emit()
             self.sync()
             self.devices()
 
@@ -541,7 +561,7 @@ class MusicPage(Page):
 
         def done(caps):
             self.controls()
-            self.owner.changed.emit()
+            self.owner.player_changed.emit()
             self.notice.setText("Выбран активный плеер. Доступны команды с подсвеченными кнопками.")
             self.record("Выбор устройства", "подтверждено")
             if len(caps) == 1 and self.name == "spotify":

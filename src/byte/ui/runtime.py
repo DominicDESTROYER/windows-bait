@@ -129,6 +129,7 @@ class Runtime(QObject):
         self._stop = threading.Event()
         self._scan_cancel = threading.Event()
         self._locked = self._resetting = False
+        self._refresh_player_plan = False
         self._last_tick = 0.0
         self._notices = deque()
         self.notice = None
@@ -157,12 +158,14 @@ class Runtime(QObject):
         self.palette.refresh_requested.connect(self.index.refresh)
         self.palette.quit_requested.connect(self.quit)
         self.palette.flow.status.connect(self.pet.status)
+        self.palette.flow.trial.connect(self.settings.music_page.trial)
         self.palette.flow.changed.connect(self.sync)
         self.settings.quit_requested.connect(self.quit)
         self.settings.changed.connect(self.changed)
         self.settings.request.connect(self.palette.perform)
         self.settings.scenario.connect(self.palette.flow.scenario)
         self.settings.music_item.connect(self.palette.flow.item)
+        self.settings.player_changed.connect(self.player_changed)
         self.settings.command.connect(self.palette.flow.dispatch)
         self.settings.prefill.connect(self.palette.prefill)
         self.settings.reset_requested.connect(self.reset_data)
@@ -312,8 +315,27 @@ class Runtime(QObject):
                 self.open_settings("settings")
 
     def changed(self):
+        self._refresh_player_plan = False
         self.sync()
         self.palette.clear_context()
+
+    def player_changed(self):
+        # A report has no execution rights. Keep its one-step retry buttons.
+        # Any outstanding approval, on the other hand, is now obsolete.
+        self.sync()
+        self.runner.discard()
+        p = self.palette
+        if p.mode == "report" and p.flow.last_report and not p.flow.stale():
+            return
+        if p.mode == "plan" and p.flow.previous and not p.flow.stale():
+            p.flow.approved = None
+            p.primary = None
+            if self.settings.isVisible():
+                self._refresh_player_plan = True
+            else:
+                p.flow.prepare(p.flow.previous, automatic=False)
+        elif self.settings.isVisible():
+            p.clear_context()
 
     def _indexed(self):
         self.palette.index_updated()
@@ -327,6 +349,11 @@ class Runtime(QObject):
                 if self.palette.mode == "home":
                     self.palette.reset()
             self.palette.present()
+            if self._refresh_player_plan:
+                self._refresh_player_plan = False
+                flow = self.palette.flow
+                if self.palette.mode == "plan" and flow.previous and not flow.stale():
+                    flow.prepare(flow.previous, automatic=False)
 
     def show_palette(self):
         if self._resetting or self._locked:
@@ -349,6 +376,7 @@ class Runtime(QObject):
 
     def locked(self):
         self._locked = True
+        self._refresh_player_plan = False
         self.runner.stop()
         self.palette.clear_context()
         self.pet.hide()

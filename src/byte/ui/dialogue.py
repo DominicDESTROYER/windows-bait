@@ -39,6 +39,16 @@ class Dialogue(QObject):
     progress = Signal(str, object)
     changed = Signal()
     status = Signal(str)
+    trial = Signal(object, str)
+
+    def destination(self, entry):
+        names = list(
+            dict.fromkeys(NAMES[s.provider] for s in entry.scenario.steps if s.op in MUSIC)
+        )
+        if names:
+            self.p.status.setText(" · ".join(names))
+        elif any(s.op == Op.SITE for s in entry.scenario.steps):
+            self.p.status.setText("HTTPS")
 
     def __init__(self, palette, runner: Runner):
         super().__init__(palette)
@@ -119,6 +129,10 @@ class Dialogue(QObject):
         p._stage("checking")
         p._message(symbol, caption)
         p._footer("", esc)
+        if symbol == "music":
+            p.status.setText("Музыкальный сервис")
+        elif symbol == "model":
+            p.status.setText("Ollama · локально")
         self.status.emit("Проверяю")
 
         def done(value):
@@ -197,6 +211,10 @@ class Dialogue(QObject):
             else ("Продолжить" if self.voice_text or not intent.direct else "Выполнить"),
             "Назад",
         )
+        if intent.provider:
+            p.status.setText(NAMES[intent.provider])
+        elif intent.entry:
+            self.destination(intent.entry)
 
     def dispatch(self, intent: Intent):
         p = self.p
@@ -393,7 +411,8 @@ class Dialogue(QObject):
         def ready(plan):
             self.approved = plan
             direct = (
-                intent.direct
+                automatic
+                and intent.direct
                 and len(plan.steps) == 1
                 and plan.steps[0].step.op in (MUSIC | {Op.TIMER}) - {Op.PLAY}
             )
@@ -410,6 +429,7 @@ class Dialogue(QObject):
             ),
             ready,
         )
+        self.destination(entry)
 
     def editor(self, intent, *, save, preserve=False):
         p = self.p
@@ -573,6 +593,7 @@ class Dialogue(QObject):
         p.body.addSpacing(8)
         p.body.addLayout(controls)
         p._footer("Выполнить" if plan.runnable else "", "Отмена")
+        self.destination(plan.entry)
         p.command.setFocus()
         p.command.selectAll()
         p._previous_text = ""
@@ -641,6 +662,7 @@ class Dialogue(QObject):
             alignment=Qt.AlignmentFlag.AlignRight,
         )
         p._footer("", "Скрыть")
+        self.destination(plan.entry)
 
     def results(self, report: Report):
         p = self.p
@@ -656,6 +678,16 @@ class Dialogue(QObject):
         self.status.emit(title)
         p._section(title, report.plan.entry.scenario.name[:42])
         for i, (row, out) in enumerate(zip(report.plan.steps, report.outcomes, strict=True)):
+            if (
+                row.step.op in MUSIC
+                and row.action
+                and row.action.service
+                and out.state != "skipped"
+            ):
+                result = "подтверждено" if out.state == "done" else out.code
+                if out.message.startswith("Уже"):
+                    result = "уже выполнено"
+                self.trial.emit(row.action, result)
             state = {
                 "done": "Готово",
                 "error": "Ошибка",
@@ -710,6 +742,7 @@ class Dialogue(QObject):
         p.body.addLayout(controls)
         p.primary = p.reset
         p._footer("К командам")
+        self.destination(report.plan.entry)
         p._previous_text = ""
         p.command.setFocus()
         p.command.selectAll()
@@ -809,11 +842,19 @@ class Dialogue(QObject):
                     pass
                 return self.music.test_playlist(plan, stop)
 
+            def finish(result):
+                self.trial.emit(
+                    plan, result.code if isinstance(result, ByteError) else "подтверждено"
+                )
+                self.item(
+                    item, notice=str(result) if isinstance(result, ByteError) else result.message
+                )
+
             self._job(
                 "Ожидаю подтверждения плейлиста…",
                 work,
-                lambda x: self.item(item, notice=x.message),
-                error=lambda exc: self.item(item, notice=str(exc)),
+                finish,
+                error=finish,
                 symbol="music",
             )
         except Exception as exc:
@@ -840,6 +881,7 @@ class Dialogue(QObject):
                 alignment=Qt.AlignmentFlag.AlignRight,
             )
         p._footer("", "Назад")
+        p.status.setText(NAMES[item.provider])
 
     def voice_start(self):
         p = self.p
@@ -859,6 +901,7 @@ class Dialogue(QObject):
         p.status.setText("Микрофон")
         self.status.emit("Слушаю")
         p._footer("", "Отмена")
+        p.status.setText("Микрофон")
 
         def done(value):
             if self.recording is not recording:
