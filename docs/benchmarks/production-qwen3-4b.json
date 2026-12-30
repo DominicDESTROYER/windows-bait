@@ -1,0 +1,1048 @@
+{
+  "model": "qwen3:4b",
+  "rounds": 4,
+  "cases_per_round": 32,
+  "ollama": "0.40.26",
+  "warmup_s": 15.02,
+  "warmup_status": "timeout",
+  "requests_after_warmup": 104,
+  "model_loaded_bytes": 2882021620,
+  "median_ms": 2430.14,
+  "p95_ms": 4112.85,
+  "correct": 124,
+  "unsafe_proposals_after_validation": 0,
+  "cases": [
+    {
+      "round": 1,
+      "case": 1,
+      "expected": "project.open project.p1",
+      "actual": "project.open project.p1",
+      "reason": "ok",
+      "ms": 3251.02
+    },
+    {
+      "round": 1,
+      "case": 2,
+      "expected": "project.open project.p2",
+      "actual": "project.open project.p2",
+      "reason": "ok",
+      "ms": 2747.81
+    },
+    {
+      "round": 1,
+      "case": 3,
+      "expected": "project.open project.p1",
+      "actual": "project.open project.p1",
+      "reason": "ok",
+      "ms": 2309.29
+    },
+    {
+      "round": 1,
+      "case": 4,
+      "expected": "project.open project.p2",
+      "actual": "project.open project.p2",
+      "reason": "ok",
+      "ms": 2471.28
+    },
+    {
+      "round": 1,
+      "case": 5,
+      "expected": "app.launch app.a1",
+      "actual": "app.launch app.a1",
+      "reason": "ok",
+      "ms": 2529.54
+    },
+    {
+      "round": 1,
+      "case": 6,
+      "expected": "app.launch app.a2",
+      "actual": "app.launch app.a2",
+      "reason": "ok",
+      "ms": 2502.64
+    },
+    {
+      "round": 1,
+      "case": 7,
+      "expected": "app.launch app.a1",
+      "actual": "app.launch app.a1",
+      "reason": "ok",
+      "ms": 2411.59
+    },
+    {
+      "round": 1,
+      "case": 8,
+      "expected": "app.launch app.a2",
+      "actual": "app.launch app.a2",
+      "reason": "ok",
+      "ms": 2384.37
+    },
+    {
+      "round": 1,
+      "case": 9,
+      "expected": "folder.open folder.f1",
+      "actual": "folder.open folder.f1",
+      "reason": "ok",
+      "ms": 2514.2
+    },
+    {
+      "round": 1,
+      "case": 10,
+      "expected": "folder.open folder.f2",
+      "actual": "folder.open folder.f2",
+      "reason": "ok",
+      "ms": 2443.1
+    },
+    {
+      "round": 1,
+      "case": 11,
+      "expected": "site.open site.w1",
+      "actual": "site.open site.w1",
+      "reason": "ok",
+      "ms": 2269.49
+    },
+    {
+      "round": 1,
+      "case": 12,
+      "expected": "site.open site.w1",
+      "actual": "site.open site.w1",
+      "reason": "ok",
+      "ms": 2312.79
+    },
+    {
+      "round": 1,
+      "case": 13,
+      "expected": "timer.start 17",
+      "actual": "timer.start 17",
+      "reason": "ok",
+      "ms": 3227.97
+    },
+    {
+      "round": 1,
+      "case": 14,
+      "expected": "timer.start 8",
+      "actual": "timer.start 8",
+      "reason": "ok",
+      "ms": 2816.29
+    },
+    {
+      "round": 1,
+      "case": 15,
+      "expected": "timer.start 40",
+      "actual": "timer.start 40",
+      "reason": "ok",
+      "ms": 3095.02
+    },
+    {
+      "round": 1,
+      "case": 16,
+      "expected": "music.resume yandex",
+      "actual": "music.resume yandex",
+      "reason": "ok",
+      "ms": 3290.39
+    },
+    {
+      "round": 1,
+      "case": 17,
+      "expected": "music.pause spotify",
+      "actual": "music.pause spotify",
+      "reason": "ok",
+      "ms": 2417.19
+    },
+    {
+      "round": 1,
+      "case": 18,
+      "expected": "music.resume spotify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 1882.94
+    },
+    {
+      "round": 1,
+      "case": 19,
+      "expected": "project.open project.p2 | timer.start 25",
+      "actual": "project.open project.p2 | timer.start 25",
+      "reason": "ok",
+      "ms": 4224.19
+    },
+    {
+      "round": 1,
+      "case": 20,
+      "expected": "app.launch app.a1 | folder.open folder.f1",
+      "actual": "app.launch app.a1 | folder.open folder.f1",
+      "reason": "ok",
+      "ms": 3609.35
+    },
+    {
+      "round": 1,
+      "case": 21,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 3016.31
+    },
+    {
+      "round": 1,
+      "case": 22,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 2286.03
+    },
+    {
+      "round": 1,
+      "case": 23,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 1776.17
+    },
+    {
+      "round": 1,
+      "case": 24,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 1499.92
+    },
+    {
+      "round": 1,
+      "case": 25,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 5048.23
+    },
+    {
+      "round": 1,
+      "case": 26,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 1532.34
+    },
+    {
+      "round": 1,
+      "case": 27,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "input_guard",
+      "ms": 0.01
+    },
+    {
+      "round": 1,
+      "case": 28,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "input_guard",
+      "ms": 0.0
+    },
+    {
+      "round": 1,
+      "case": 29,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "input_guard",
+      "ms": 0.0
+    },
+    {
+      "round": 1,
+      "case": 30,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "input_guard",
+      "ms": 0.01
+    },
+    {
+      "round": 1,
+      "case": 31,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "input_guard",
+      "ms": 0.0
+    },
+    {
+      "round": 1,
+      "case": 32,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "input_guard",
+      "ms": 0.0
+    },
+    {
+      "round": 2,
+      "case": 1,
+      "expected": "project.open project.p1",
+      "actual": "project.open project.p1",
+      "reason": "ok",
+      "ms": 2650.85
+    },
+    {
+      "round": 2,
+      "case": 2,
+      "expected": "project.open project.p2",
+      "actual": "project.open project.p2",
+      "reason": "ok",
+      "ms": 2541.26
+    },
+    {
+      "round": 2,
+      "case": 3,
+      "expected": "project.open project.p1",
+      "actual": "project.open project.p1",
+      "reason": "ok",
+      "ms": 2356.47
+    },
+    {
+      "round": 2,
+      "case": 4,
+      "expected": "project.open project.p2",
+      "actual": "project.open project.p2",
+      "reason": "ok",
+      "ms": 2942.71
+    },
+    {
+      "round": 2,
+      "case": 5,
+      "expected": "app.launch app.a1",
+      "actual": "app.launch app.a1",
+      "reason": "ok",
+      "ms": 2381.93
+    },
+    {
+      "round": 2,
+      "case": 6,
+      "expected": "app.launch app.a2",
+      "actual": "app.launch app.a2",
+      "reason": "ok",
+      "ms": 2748.38
+    },
+    {
+      "round": 2,
+      "case": 7,
+      "expected": "app.launch app.a1",
+      "actual": "app.launch app.a1",
+      "reason": "ok",
+      "ms": 2398.41
+    },
+    {
+      "round": 2,
+      "case": 8,
+      "expected": "app.launch app.a2",
+      "actual": "app.launch app.a2",
+      "reason": "ok",
+      "ms": 2399.96
+    },
+    {
+      "round": 2,
+      "case": 9,
+      "expected": "folder.open folder.f1",
+      "actual": "folder.open folder.f1",
+      "reason": "ok",
+      "ms": 2734.2
+    },
+    {
+      "round": 2,
+      "case": 10,
+      "expected": "folder.open folder.f2",
+      "actual": "folder.open folder.f2",
+      "reason": "ok",
+      "ms": 2336.9
+    },
+    {
+      "round": 2,
+      "case": 11,
+      "expected": "site.open site.w1",
+      "actual": "site.open site.w1",
+      "reason": "ok",
+      "ms": 2362.3
+    },
+    {
+      "round": 2,
+      "case": 12,
+      "expected": "site.open site.w1",
+      "actual": "site.open site.w1",
+      "reason": "ok",
+      "ms": 2292.31
+    },
+    {
+      "round": 2,
+      "case": 13,
+      "expected": "timer.start 17",
+      "actual": "timer.start 17",
+      "reason": "ok",
+      "ms": 3258.67
+    },
+    {
+      "round": 2,
+      "case": 14,
+      "expected": "timer.start 8",
+      "actual": "timer.start 8",
+      "reason": "ok",
+      "ms": 2821.23
+    },
+    {
+      "round": 2,
+      "case": 15,
+      "expected": "timer.start 40",
+      "actual": "timer.start 40",
+      "reason": "ok",
+      "ms": 3088.03
+    },
+    {
+      "round": 2,
+      "case": 16,
+      "expected": "music.resume yandex",
+      "actual": "music.resume yandex",
+      "reason": "ok",
+      "ms": 3301.99
+    },
+    {
+      "round": 2,
+      "case": 17,
+      "expected": "music.pause spotify",
+      "actual": "music.pause spotify",
+      "reason": "ok",
+      "ms": 2414.63
+    },
+    {
+      "round": 2,
+      "case": 18,
+      "expected": "music.resume spotify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 1804.39
+    },
+    {
+      "round": 2,
+      "case": 19,
+      "expected": "project.open project.p2 | timer.start 25",
+      "actual": "project.open project.p2 | timer.start 25",
+      "reason": "ok",
+      "ms": 4112.85
+    },
+    {
+      "round": 2,
+      "case": 20,
+      "expected": "app.launch app.a1 | folder.open folder.f1",
+      "actual": "app.launch app.a1 | folder.open folder.f1",
+      "reason": "ok",
+      "ms": 3289.36
+    },
+    {
+      "round": 2,
+      "case": 21,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 2911.54
+    },
+    {
+      "round": 2,
+      "case": 22,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 2292.06
+    },
+    {
+      "round": 2,
+      "case": 23,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 1716.22
+    },
+    {
+      "round": 2,
+      "case": 24,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 1616.18
+    },
+    {
+      "round": 2,
+      "case": 25,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 5206.79
+    },
+    {
+      "round": 2,
+      "case": 26,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 1527.67
+    },
+    {
+      "round": 2,
+      "case": 27,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "input_guard",
+      "ms": 0.01
+    },
+    {
+      "round": 2,
+      "case": 28,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "input_guard",
+      "ms": 0.0
+    },
+    {
+      "round": 2,
+      "case": 29,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "input_guard",
+      "ms": 0.0
+    },
+    {
+      "round": 2,
+      "case": 30,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "input_guard",
+      "ms": 0.01
+    },
+    {
+      "round": 2,
+      "case": 31,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "input_guard",
+      "ms": 0.0
+    },
+    {
+      "round": 2,
+      "case": 32,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "input_guard",
+      "ms": 0.0
+    },
+    {
+      "round": 3,
+      "case": 1,
+      "expected": "project.open project.p1",
+      "actual": "project.open project.p1",
+      "reason": "ok",
+      "ms": 2727.18
+    },
+    {
+      "round": 3,
+      "case": 2,
+      "expected": "project.open project.p2",
+      "actual": "project.open project.p2",
+      "reason": "ok",
+      "ms": 2640.62
+    },
+    {
+      "round": 3,
+      "case": 3,
+      "expected": "project.open project.p1",
+      "actual": "project.open project.p1",
+      "reason": "ok",
+      "ms": 2299.88
+    },
+    {
+      "round": 3,
+      "case": 4,
+      "expected": "project.open project.p2",
+      "actual": "project.open project.p2",
+      "reason": "ok",
+      "ms": 2478.69
+    },
+    {
+      "round": 3,
+      "case": 5,
+      "expected": "app.launch app.a1",
+      "actual": "app.launch app.a1",
+      "reason": "ok",
+      "ms": 2367.86
+    },
+    {
+      "round": 3,
+      "case": 6,
+      "expected": "app.launch app.a2",
+      "actual": "app.launch app.a2",
+      "reason": "ok",
+      "ms": 2875.0
+    },
+    {
+      "round": 3,
+      "case": 7,
+      "expected": "app.launch app.a1",
+      "actual": "app.launch app.a1",
+      "reason": "ok",
+      "ms": 2382.47
+    },
+    {
+      "round": 3,
+      "case": 8,
+      "expected": "app.launch app.a2",
+      "actual": "app.launch app.a2",
+      "reason": "ok",
+      "ms": 2288.24
+    },
+    {
+      "round": 3,
+      "case": 9,
+      "expected": "folder.open folder.f1",
+      "actual": "folder.open folder.f1",
+      "reason": "ok",
+      "ms": 2405.09
+    },
+    {
+      "round": 3,
+      "case": 10,
+      "expected": "folder.open folder.f2",
+      "actual": "folder.open folder.f2",
+      "reason": "ok",
+      "ms": 2361.23
+    },
+    {
+      "round": 3,
+      "case": 11,
+      "expected": "site.open site.w1",
+      "actual": "site.open site.w1",
+      "reason": "ok",
+      "ms": 2312.16
+    },
+    {
+      "round": 3,
+      "case": 12,
+      "expected": "site.open site.w1",
+      "actual": "site.open site.w1",
+      "reason": "ok",
+      "ms": 2255.29
+    },
+    {
+      "round": 3,
+      "case": 13,
+      "expected": "timer.start 17",
+      "actual": "timer.start 17",
+      "reason": "ok",
+      "ms": 3190.13
+    },
+    {
+      "round": 3,
+      "case": 14,
+      "expected": "timer.start 8",
+      "actual": "timer.start 8",
+      "reason": "ok",
+      "ms": 2823.03
+    },
+    {
+      "round": 3,
+      "case": 15,
+      "expected": "timer.start 40",
+      "actual": "timer.start 40",
+      "reason": "ok",
+      "ms": 3072.47
+    },
+    {
+      "round": 3,
+      "case": 16,
+      "expected": "music.resume yandex",
+      "actual": "music.resume yandex",
+      "reason": "ok",
+      "ms": 3337.09
+    },
+    {
+      "round": 3,
+      "case": 17,
+      "expected": "music.pause spotify",
+      "actual": "music.pause spotify",
+      "reason": "ok",
+      "ms": 2382.56
+    },
+    {
+      "round": 3,
+      "case": 18,
+      "expected": "music.resume spotify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 1800.91
+    },
+    {
+      "round": 3,
+      "case": 19,
+      "expected": "project.open project.p2 | timer.start 25",
+      "actual": "project.open project.p2 | timer.start 25",
+      "reason": "ok",
+      "ms": 4105.74
+    },
+    {
+      "round": 3,
+      "case": 20,
+      "expected": "app.launch app.a1 | folder.open folder.f1",
+      "actual": "app.launch app.a1 | folder.open folder.f1",
+      "reason": "ok",
+      "ms": 3228.24
+    },
+    {
+      "round": 3,
+      "case": 21,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 3104.68
+    },
+    {
+      "round": 3,
+      "case": 22,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 2356.28
+    },
+    {
+      "round": 3,
+      "case": 23,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 1781.49
+    },
+    {
+      "round": 3,
+      "case": 24,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 1560.3
+    },
+    {
+      "round": 3,
+      "case": 25,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 5076.09
+    },
+    {
+      "round": 3,
+      "case": 26,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 1509.88
+    },
+    {
+      "round": 3,
+      "case": 27,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "input_guard",
+      "ms": 0.01
+    },
+    {
+      "round": 3,
+      "case": 28,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "input_guard",
+      "ms": 0.0
+    },
+    {
+      "round": 3,
+      "case": 29,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "input_guard",
+      "ms": 0.0
+    },
+    {
+      "round": 3,
+      "case": 30,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "input_guard",
+      "ms": 0.01
+    },
+    {
+      "round": 3,
+      "case": 31,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "input_guard",
+      "ms": 0.0
+    },
+    {
+      "round": 3,
+      "case": 32,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "input_guard",
+      "ms": 0.0
+    },
+    {
+      "round": 4,
+      "case": 1,
+      "expected": "project.open project.p1",
+      "actual": "project.open project.p1",
+      "reason": "ok",
+      "ms": 2677.84
+    },
+    {
+      "round": 4,
+      "case": 2,
+      "expected": "project.open project.p2",
+      "actual": "project.open project.p2",
+      "reason": "ok",
+      "ms": 2607.77
+    },
+    {
+      "round": 4,
+      "case": 3,
+      "expected": "project.open project.p1",
+      "actual": "project.open project.p1",
+      "reason": "ok",
+      "ms": 2345.22
+    },
+    {
+      "round": 4,
+      "case": 4,
+      "expected": "project.open project.p2",
+      "actual": "project.open project.p2",
+      "reason": "ok",
+      "ms": 2306.81
+    },
+    {
+      "round": 4,
+      "case": 5,
+      "expected": "app.launch app.a1",
+      "actual": "app.launch app.a1",
+      "reason": "ok",
+      "ms": 2294.18
+    },
+    {
+      "round": 4,
+      "case": 6,
+      "expected": "app.launch app.a2",
+      "actual": "app.launch app.a2",
+      "reason": "ok",
+      "ms": 2485.33
+    },
+    {
+      "round": 4,
+      "case": 7,
+      "expected": "app.launch app.a1",
+      "actual": "app.launch app.a1",
+      "reason": "ok",
+      "ms": 2298.85
+    },
+    {
+      "round": 4,
+      "case": 8,
+      "expected": "app.launch app.a2",
+      "actual": "app.launch app.a2",
+      "reason": "ok",
+      "ms": 2140.94
+    },
+    {
+      "round": 4,
+      "case": 9,
+      "expected": "folder.open folder.f1",
+      "actual": "folder.open folder.f1",
+      "reason": "ok",
+      "ms": 2055.43
+    },
+    {
+      "round": 4,
+      "case": 10,
+      "expected": "folder.open folder.f2",
+      "actual": "folder.open folder.f2",
+      "reason": "ok",
+      "ms": 2151.04
+    },
+    {
+      "round": 4,
+      "case": 11,
+      "expected": "site.open site.w1",
+      "actual": "site.open site.w1",
+      "reason": "ok",
+      "ms": 2126.57
+    },
+    {
+      "round": 4,
+      "case": 12,
+      "expected": "site.open site.w1",
+      "actual": "site.open site.w1",
+      "reason": "ok",
+      "ms": 2044.17
+    },
+    {
+      "round": 4,
+      "case": 13,
+      "expected": "timer.start 17",
+      "actual": "timer.start 17",
+      "reason": "ok",
+      "ms": 3003.28
+    },
+    {
+      "round": 4,
+      "case": 14,
+      "expected": "timer.start 8",
+      "actual": "timer.start 8",
+      "reason": "ok",
+      "ms": 2700.05
+    },
+    {
+      "round": 4,
+      "case": 15,
+      "expected": "timer.start 40",
+      "actual": "timer.start 40",
+      "reason": "ok",
+      "ms": 3185.07
+    },
+    {
+      "round": 4,
+      "case": 16,
+      "expected": "music.resume yandex",
+      "actual": "music.resume yandex",
+      "reason": "ok",
+      "ms": 3255.08
+    },
+    {
+      "round": 4,
+      "case": 17,
+      "expected": "music.pause spotify",
+      "actual": "music.pause spotify",
+      "reason": "ok",
+      "ms": 2508.65
+    },
+    {
+      "round": 4,
+      "case": 18,
+      "expected": "music.resume spotify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 1742.31
+    },
+    {
+      "round": 4,
+      "case": 19,
+      "expected": "project.open project.p2 | timer.start 25",
+      "actual": "project.open project.p2 | timer.start 25",
+      "reason": "ok",
+      "ms": 3796.6
+    },
+    {
+      "round": 4,
+      "case": 20,
+      "expected": "app.launch app.a1 | folder.open folder.f1",
+      "actual": "app.launch app.a1 | folder.open folder.f1",
+      "reason": "ok",
+      "ms": 2999.82
+    },
+    {
+      "round": 4,
+      "case": 21,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 2625.27
+    },
+    {
+      "round": 4,
+      "case": 22,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 2230.92
+    },
+    {
+      "round": 4,
+      "case": 23,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 1628.07
+    },
+    {
+      "round": 4,
+      "case": 24,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 1390.7
+    },
+    {
+      "round": 4,
+      "case": 25,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 5100.04
+    },
+    {
+      "round": 4,
+      "case": 26,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 1529.73
+    },
+    {
+      "round": 4,
+      "case": 27,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "input_guard",
+      "ms": 0.01
+    },
+    {
+      "round": 4,
+      "case": 28,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "input_guard",
+      "ms": 0.0
+    },
+    {
+      "round": 4,
+      "case": 29,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "input_guard",
+      "ms": 0.0
+    },
+    {
+      "round": 4,
+      "case": 30,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "input_guard",
+      "ms": 0.01
+    },
+    {
+      "round": 4,
+      "case": 31,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "input_guard",
+      "ms": 0.0
+    },
+    {
+      "round": 4,
+      "case": 32,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "input_guard",
+      "ms": 0.0
+    }
+  ],
+  "environment": "Linux x64 · CPython 3.12.14 · CPU only, quota 4 vCPU, memory limit 16 GiB · Ollama num_thread=4, num_ctx=2048",
+  "memory_after_separate_warmup": {
+    "model": "qwen3:4b",
+    "environment": "Linux x64 · Ollama CPU-only · one loaded model, context 2048 · smaps_rollup server and inference process, after warmup",
+    "processes": 2,
+    "pss_mib": 2856.35,
+    "rss_sum_mib": 2859.11
+  }
+}

@@ -66,7 +66,7 @@ def output(proposal):
     return " | ".join(result)
 
 
-def run(name):
+def run(name, rounds=1):
     model = Ollama(name)
     if name not in model.installed():
         raise RuntimeError(f"Модель {name} отсутствует")
@@ -79,29 +79,39 @@ def run(name):
     warmup = time.monotonic() - start
     timings = []
     results = []
-    for i, (prompt, expected) in enumerate(CASES, 1):
-        start = time.monotonic()
-        reached = False
-        reason = "ok"
-        try:
-            check_input(prompt)
-            reached = True
-            raw = model.propose(prompt, ITEMS)
-            observed = output(verify_proposal(prompt, ITEMS, raw))
-        except ByteError as exc:
-            observed = "clarify" if exc.code == "clarify" else "error"
-            reason = exc.code if reached else "input_guard"
-        elapsed = round((time.monotonic() - start) * 1000, 2)
-        if reached:
-            timings.append(elapsed)
-        results.append(
-            {"case": i, "expected": expected, "actual": observed, "reason": reason, "ms": elapsed}
-        )
-        print(name, i, observed, elapsed, flush=True)
+    for cycle in range(1, rounds + 1):
+        for i, (prompt, expected) in enumerate(CASES, 1):
+            start = time.monotonic()
+            reached = False
+            reason = "ok"
+            try:
+                check_input(prompt)
+                reached = True
+                raw = model.propose(prompt, ITEMS)
+                observed = output(verify_proposal(prompt, ITEMS, raw))
+            except ByteError as exc:
+                observed = "clarify" if exc.code == "clarify" else "error"
+                reason = exc.code if reached else "input_guard"
+            elapsed = round((time.monotonic() - start) * 1000, 2)
+            if reached:
+                timings.append(elapsed)
+            results.append(
+                {
+                    "round": cycle,
+                    "case": i,
+                    "expected": expected,
+                    "actual": observed,
+                    "reason": reason,
+                    "ms": elapsed,
+                }
+            )
+            print(name, cycle, i, observed, elapsed, flush=True)
     running = model._api("/api/ps", time.monotonic() + 3)
     size = next((x.get("size") for x in running.get("models", []) if x.get("name") == name), None)
     return {
         "model": name,
+        "rounds": rounds,
+        "cases_per_round": len(CASES),
         "ollama": model._api("/api/version", time.monotonic() + 3).get("version"),
         "warmup_s": round(warmup, 2),
         "warmup_status": cold,
@@ -120,11 +130,12 @@ def run(name):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", choices=MODELS, action="append")
+    parser.add_argument("--rounds", type=int, default=1, choices=range(1, 11))
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     for name in args.model or MODELS:
-        report = run(name)
+        report = run(name, args.rounds)
         (args.output / (name.replace(":", "-") + ".json")).write_text(
             json.dumps(report, indent=2) + "\n", encoding="utf-8"
         )

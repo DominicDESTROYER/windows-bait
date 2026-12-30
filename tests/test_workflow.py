@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from byte.core.alarms import Alarms, app_stamp, daily_after, valid_date
-from byte.core.spec import parse_scenario
+from byte.core.spec import Scenario, parse_scenario
 from byte.core.templates import CODING, REST, STUDY, TEMPLATES
 from byte.core.types import ByteError, Op, Rights
 from byte.core.workflow import Runner
@@ -38,6 +38,14 @@ def test_schema_examples():
 
     base = Path(__file__).parent.parent
     schema = json.loads((base / "schemas/scenario-v1.schema.json").read_text(encoding="utf-8"))
+    assert schema == {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        **Scenario.model_json_schema(),
+    }
+    guide = (base / "docs/SCENARIOS.md").read_text(encoding="utf-8")
+    example = guide.split("```json", 1)[1].split("```", 1)[0].strip()
+    jsonschema.validate(json.loads(example), schema)
+    assert parse_scenario(example).name == "Самостоятельная работа"
     for source in TEMPLATES:
         raw = (base / "examples" / (source.id + ".json")).read_bytes()
         jsonschema.validate(json.loads(raw), schema)
