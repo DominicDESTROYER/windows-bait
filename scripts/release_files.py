@@ -28,25 +28,35 @@ def extras():
             yield name
 
 
+def documents():
+    for source in sorted((PACKAGING / "legal").glob("*.txt")):
+        yield source, Path("licenses") / source.name
+    yield PACKAGING / "legal" / "THIRD_PARTY.md", Path("licenses/THIRD_PARTY.md")
+    yield ROOT / "assets" / "DejaVu-LICENSE.txt", Path("licenses/DejaVu-LICENSE.txt")
+    for doc in (
+        "README.md",
+        "docs/WINDOWS.md",
+        "docs/TESTS.md",
+        "docs/MUSIC.md",
+        "docs/SCENARIOS.md",
+        "requirements.txt",
+    ):
+        yield ROOT / doc, Path(doc)
+    for directory, pattern in (
+        ("docs/screenshots", "*.png"),
+        ("docs/benchmarks", "*.json"),
+        ("examples", "*.json"),
+        ("schemas", "*.json"),
+    ):
+        for item in sorted((ROOT / directory).glob(pattern)):
+            yield item, item.relative_to(ROOT)
+
+
 def add_documents(folder: Path) -> None:
-    shutil.copytree(PACKAGING / "legal", folder / "licenses")
-    shutil.copyfile(
-        ROOT / "assets" / "DejaVu-LICENSE.txt", folder / "licenses" / "DejaVu-LICENSE.txt"
-    )
-    for doc in ("README.md", "docs/WINDOWS.md", "docs/TESTS.md", "requirements.txt"):
-        target = folder / doc
+    for source, relative in documents():
+        target = folder / relative
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(ROOT / doc, target)
-    for directory, pattern in (("screenshots", "*.png"), ("benchmarks", "*.json")):
-        for item in (ROOT / "docs" / directory).glob(pattern):
-            target = folder / "docs" / directory / item.name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(item, target)
-    for directory in ("examples", "schemas"):
-        for item in (ROOT / directory).glob("*.json"):
-            target = folder / directory / item.name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(item, target)
+        shutil.copyfile(source, target)
 
 
 def archive(folder: Path, filename: str) -> Path:

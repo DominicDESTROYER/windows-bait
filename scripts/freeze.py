@@ -78,6 +78,7 @@ def main():
             for path in dist.files or []:
                 if (
                     path.name.lower().startswith(("licen", "copying", "notice", "authors"))
+                    and path.suffix.casefold() not in {".py", ".pyc"}
                     and ".." not in path.parts
                 ):
                     target = folder / "licenses" / "python" / package / path.name

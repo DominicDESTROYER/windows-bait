@@ -30,6 +30,7 @@ try {
         $Zip = 'dist\ByteAssistant-PyInstaller-x64.zip'
         $PackageArgs = @('scripts\msi.py')
     }
+    Invoke-BytePython scripts\verify_release.py --variant $Variant
     Invoke-BytePython @PackageArgs
     Get-FileHash -Algorithm SHA256 -Path $Zip,'dist\ByteAssistant-Setup-x64.msi'
 }

@@ -10,3 +10,15 @@
 - SQLite включена в дистрибутив CPython. [Статус общественного достояния](https://sqlite.org/copyright.html).
 
 Перед распространением собственной сборки проверьте условия соответствующих компонентов, включая предоставление исходных текстов LGPL.
+
+
+
+## Дополнительные компоненты версии 1.0
+
+- Клиент [yandex-music 3.3.1](https://pypi.org/project/yandex-music/3.3.1/) и Ynison от MarshalX и участников проекта используются согласно LGPL-3.0-only. Полный текст лицензии приведён в `LGPL-3.0.txt` и `GPL-3.0.txt`. Независимые исходные модули клиента находятся в `_internal/yandex_music` или `runtime/Lib/site-packages/yandex_music`. Совместимую версию можно заменить. Модификация библиотек и обратная разработка для отладки этих изменений не ограничиваются условиями Байта.
+- [Vosk API 0.3.45](https://github.com/alphacep/vosk-api) от Alpha Cephei и [vosk-model-small-ru-0.22](https://alphacephei.com/vosk/models) поставляются по Apache License 2.0. Файл `Apache-2.0.txt` содержит текст лицензии. Встроенная модель не требует регистрации.
+- [python-sounddevice](https://python-sounddevice.readthedocs.io/) и [PortAudio](https://www.portaudio.com/) распространяются по MIT. Сборка использует стандартную Windows x64 DLL без ASIO. Уведомление PortAudio приведено в `PortAudio.txt`.
+- В `betterproto.txt` приведены сведения об авторстве и MIT-лицензия [betterproto 1.2.5](https://pypi.org/project/betterproto/1.2.5/).
+- Для создания PDF используется DejaVu Sans. Лицензия на шрифт находится в `DejaVu-LICENSE.txt`. Включены ReportLab, Pillow, python-docx, lxml, openpyxl и et_xmlfile.
+- Pydantic, ядро проверки типов, библиотеки HTTP, WebSocket и другие зависимости зафиксированы в `requirements.txt`. Уведомления авторов из дистрибутивов находятся в `licenses/python` либо в метаданных пакетов каталога `runtime/Lib/site-packages`.
+- Ollama, Qwen3, тестовый синтезатор eSpeak NG, клиенты музыкальных сервисов, подписки и аудиозаписи в состав программы не входят. Для Spotify используется официальный Web API. Байт не связан с правообладателями музыкальных сервисов.
