@@ -892,6 +892,7 @@ class Dialogue(QObject):
         p.executor.cancel()
         ticket = p._query_id
         recording = self.recording = Recording()
+        p.voice_limit.start(30000)
         p._stage("listening")
         p._message(
             "voice",
@@ -906,6 +907,7 @@ class Dialogue(QObject):
         def done(value):
             if self.recording is not recording:
                 return
+            p.voice_limit.stop()
             self.recording = None
             p.status.setText("Локально")
             if ticket != p._query_id:
@@ -944,6 +946,7 @@ class Dialogue(QObject):
         self.p._enter()
 
     def voice_release(self):
+        self.p.voice_limit.stop()
         if self.recording and self.recording.held:
             self.recording.release()
             self.p._stage("listening")
@@ -953,6 +956,7 @@ class Dialogue(QObject):
 
     def abort_voice(self):
         if self.recording:
+            self.p.voice_limit.stop()
             self.recording.cancel()
             self.recording = None
             self.p.status.setText("Локально")

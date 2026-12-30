@@ -1,0 +1,237 @@
+{
+  "environment": "Linux · CPython 3.12.14",
+  "version": "1.0.0",
+  "input": "eSpeak NG 1.52.0 · espeakng-loader 0.2.4 · ru · 145 wpm",
+  "model": "vosk-model-small-ru-0.22",
+  "mode": "commands",
+  "platform": "linux",
+  "sampleRate": 22050,
+  "exact": 28,
+  "phrases": [
+    {
+      "expected": "Открой папку Учёба",
+      "recognized": "открой папку учёба",
+      "exact": true,
+      "ms": 1495.29,
+      "previous_recognized": "открой папку учёба"
+    },
+    {
+      "expected": "Поставь таймер на пятнадцать минут",
+      "recognized": "поставь таймер на пятнадцать минут",
+      "exact": true,
+      "ms": 86.38,
+      "previous_recognized": "поставь таймер на пятнадцать минут"
+    },
+    {
+      "expected": "Пауза",
+      "recognized": "пауза",
+      "exact": true,
+      "ms": 34.19,
+      "previous_recognized": "пауза"
+    },
+    {
+      "expected": "Что играет",
+      "recognized": "что играет",
+      "exact": true,
+      "ms": 47.51,
+      "previous_recognized": "что играет"
+    },
+    {
+      "expected": "Не запускай браузер",
+      "recognized": "не запускай браузер",
+      "exact": true,
+      "ms": 55.16,
+      "previous_recognized": "не запускай браузер"
+    },
+    {
+      "expected": "Открой редактор",
+      "recognized": "открой редактор",
+      "exact": true,
+      "ms": 54.53,
+      "previous_recognized": "открой редактор"
+    },
+    {
+      "expected": "Продолжи музыку",
+      "recognized": "продолжи музыку",
+      "exact": true,
+      "ms": 52.75,
+      "previous_recognized": "продолжи музыку"
+    },
+    {
+      "expected": "Найди документы",
+      "recognized": "найди документы",
+      "exact": true,
+      "ms": 54.77,
+      "previous_recognized": "документы"
+    },
+    {
+      "expected": "Покажи в папке",
+      "recognized": "покажи в папке",
+      "exact": true,
+      "ms": 51.96,
+      "previous_recognized": "покажи в папке"
+    },
+    {
+      "expected": "Открой проект",
+      "recognized": "открой проект",
+      "exact": true,
+      "ms": 58.05,
+      "previous_recognized": "открой проект"
+    },
+    {
+      "expected": "Поставь таймер на пять минут",
+      "recognized": "поставь таймер на пять минут",
+      "exact": true,
+      "ms": 78.74,
+      "previous_recognized": "поставь таймер на пять минут"
+    },
+    {
+      "expected": "Поставь таймер на двадцать пять минут",
+      "recognized": "поставь таймер на двадцать пять минут",
+      "exact": true,
+      "ms": 106.37,
+      "previous_recognized": "поставь таймер на двадцать минут"
+    },
+    {
+      "expected": "Поставь таймер на пятьдесят минут",
+      "recognized": "поставь таймер на пятьдесят минут",
+      "exact": true,
+      "ms": 88.83,
+      "previous_recognized": "поставь таймер на минут"
+    },
+    {
+      "expected": "Поставь таймер на сорок минут",
+      "recognized": "поставь таймер на сорок минут",
+      "exact": true,
+      "ms": 86.14,
+      "previous_recognized": "поставь таймер на сорок минут"
+    },
+    {
+      "expected": "Поставь таймер на одну минуту",
+      "recognized": "поставь таймер на одну минуту",
+      "exact": true,
+      "ms": 75.21,
+      "previous_recognized": "поставь таймер минуту"
+    },
+    {
+      "expected": "Сколько осталось",
+      "recognized": "сколько осталось",
+      "exact": true,
+      "ms": 52.48,
+      "previous_recognized": "сколько осталось"
+    },
+    {
+      "expected": "Отмени таймер",
+      "recognized": "отмени таймер",
+      "exact": true,
+      "ms": 47.39,
+      "previous_recognized": "отмени таймер"
+    },
+    {
+      "expected": "Пора кодить",
+      "recognized": "пора проект",
+      "exact": false,
+      "ms": 40.62,
+      "previous_recognized": "пора проект"
+    },
+    {
+      "expected": "Учёба",
+      "recognized": "учёба",
+      "exact": true,
+      "ms": 42.26,
+      "previous_recognized": "учёба"
+    },
+    {
+      "expected": "Перерыв",
+      "recognized": "перерыв",
+      "exact": true,
+      "ms": 51.46,
+      "previous_recognized": ""
+    },
+    {
+      "expected": "Открой браузер",
+      "recognized": "открой браузер",
+      "exact": true,
+      "ms": 60.75,
+      "previous_recognized": "открой браузер"
+    },
+    {
+      "expected": "Не открывай редактор",
+      "recognized": "редактор",
+      "exact": false,
+      "ms": 68.66,
+      "previous_recognized": "редактор"
+    },
+    {
+      "expected": "Поставь музыку на паузу",
+      "recognized": "поставь музыку на паузу",
+      "exact": true,
+      "ms": 60.59,
+      "previous_recognized": "поставь музыку на паузу"
+    },
+    {
+      "expected": "Дальше",
+      "recognized": "",
+      "exact": false,
+      "ms": 32.57,
+      "previous_recognized": ""
+    },
+    {
+      "expected": "Покажи сценарии",
+      "recognized": "покажи сценарии",
+      "exact": true,
+      "ms": 48.48,
+      "previous_recognized": "покажи в"
+    },
+    {
+      "expected": "Очистить контекст",
+      "recognized": "очистить контекст",
+      "exact": true,
+      "ms": 50.46,
+      "previous_recognized": "папке"
+    },
+    {
+      "expected": "Засеки десять минут",
+      "recognized": "на пятьдесят минут",
+      "exact": false,
+      "ms": 66.67,
+      "previous_recognized": "на пятьдесят вперёд"
+    },
+    {
+      "expected": "Создай заметку",
+      "recognized": "создай заметку",
+      "exact": true,
+      "ms": 53.62,
+      "previous_recognized": "сорок таймер заметку"
+    },
+    {
+      "expected": "Открой второй",
+      "recognized": "открой второй",
+      "exact": true,
+      "ms": 53.16,
+      "previous_recognized": "открой"
+    },
+    {
+      "expected": "Покажи его в папке",
+      "recognized": "покажи его в папке",
+      "exact": true,
+      "ms": 54.31,
+      "previous_recognized": "покажи в папке"
+    },
+    {
+      "expected": "Найди последнюю лабу по физике",
+      "recognized": "найди последнюю лабу по физике",
+      "exact": true,
+      "ms": 73.02,
+      "previous_recognized": "папке"
+    },
+    {
+      "expected": "Мои плейлисты",
+      "recognized": "мои плейлисты",
+      "exact": true,
+      "ms": 44.61,
+      "previous_recognized": ""
+    }
+  ],
+  "previous_exact": 16
+}

@@ -111,7 +111,6 @@ class Palette(QWidget):
         self.voice_limit = QTimer(self)
         self.voice_limit.setSingleShot(True)
         self.voice_limit.timeout.connect(self.flow.voice_release)
-        self.mic.pressed.connect(lambda: self.voice_limit.start(30000))
         self.timer = QTimer(self)
         self.timer.setSingleShot(True)
         self.timer.setInterval(110)
@@ -447,6 +446,17 @@ class Palette(QWidget):
         self.timer.stop()
         text = self.command.text()
         if not text.strip() or self._busy:
+            return
+        if self.flow.voice_text and "…" in text:
+            self._enter_pending = False
+            self._stage("dictation")
+            self._message(
+                "warning",
+                "Часть фразы не распознана",
+                "Замените многоточие в строке или запишите команду ещё раз. Проверьте числа и отрицания.",
+            )
+            self._footer("", "Отмена")
+            self.command.setFocus()
             return
         request_id = self._query_id
         cancel = self._cancel = threading.Event()
@@ -891,16 +901,18 @@ class Palette(QWidget):
             and isinstance(obj, QWidget)
             and obj.window() is self
             and event.key() == Qt.Key.Key_F4
-            and not event.modifiers()
+            and (
+                not event.modifiers()
+                or event.type() == QEvent.Type.KeyRelease
+                and self.flow.recording
+            )
             and self.mic.isVisible()
         ):
             if not event.isAutoRepeat():
                 if event.type() == QEvent.Type.KeyPress:
                     self.flow.voice_start()
-                    self.voice_limit.start(30000)
                 else:
                     self.flow.voice_release()
-                    self.voice_limit.stop()
             return True
         if (
             event.type() != QEvent.Type.KeyPress

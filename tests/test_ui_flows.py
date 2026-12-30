@@ -447,3 +447,38 @@ def test_offline_diagnostics_dialog_keeps_current_profile_unchanged(session, roo
     assert store.roots() == [root] and not list(root.path.iterdir())
     dialog.reject()
     assert dialog.cancel.is_set()
+
+
+@pytest.mark.parametrize("recognized", ["… открой редактор", "Открой редактор"])
+def test_voice_missing_negation_never_executes_on_parse(
+    session, store, qtbot, monkeypatch, app_factory, launcher, recognized
+):
+    store.bind("редактор", app_factory().id)
+    store.put("voice", "1")
+    session.sync()
+    p = session.palette
+
+    def capture(self, _transcriber):
+        assert self._released.wait(timeout=5)
+        return recognized
+
+    monkeypatch.setattr(Recording, "capture", capture)
+    qtbot.keyPress(p.command, Qt.Key.Key_F4)
+    assert p.voice_limit.isActive()
+    # The user also held Shift when releasing F4. Capture must still end.
+    qtbot.keyRelease(p.command, Qt.Key.Key_F4, modifier=Qt.KeyboardModifier.ShiftModifier)
+    assert not p.voice_limit.isActive()
+    qtbot.waitUntil(lambda: p.mode == "dictation")
+    assert not launcher.calls
+    qtbot.keyClick(p.command, ENTER)
+    if "…" in recognized:
+        qtbot.waitUntil(lambda: p.mode == "dictation" and p.primary is None)
+        assert not p.flow.approved
+    else:
+        qtbot.waitUntil(lambda: p.mode == "plan")
+        assert p.flow.approved.steps[0].action.op == Op.APP
+    assert not launcher.calls
+    p.command.setText("Не открывай редактор")
+    qtbot.keyClick(p.command, ENTER)
+    qtbot.waitUntil(lambda: p.mode not in {"loading", "checking", "waiting"})
+    assert not launcher.calls and not p.flow.approved

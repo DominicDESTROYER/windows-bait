@@ -1,0 +1,204 @@
+{
+  "environment": "Linux · CPython 3.12.14",
+  "version": "1.0.0",
+  "input": "eSpeak NG 1.52.0 · espeakng-loader 0.2.4 · ru · 145 wpm",
+  "model": "vosk-model-small-ru-0.22",
+  "mode": "free",
+  "platform": "linux",
+  "sampleRate": 22050,
+  "exact": 6,
+  "phrases": [
+    {
+      "expected": "Открой папку Учёба",
+      "recognized": "открой тут неба",
+      "exact": false,
+      "ms": 2148.39
+    },
+    {
+      "expected": "Поставь таймер на пятнадцать минут",
+      "recognized": "послав так для котят с от бегут",
+      "exact": false,
+      "ms": 857.51
+    },
+    {
+      "expected": "Пауза",
+      "recognized": "пауза",
+      "exact": true,
+      "ms": 278.8
+    },
+    {
+      "expected": "Что играет",
+      "recognized": "что играет",
+      "exact": true,
+      "ms": 620.96
+    },
+    {
+      "expected": "Не запускай браузер",
+      "recognized": "при запускай дороге",
+      "exact": false,
+      "ms": 635.17
+    },
+    {
+      "expected": "Открой редактор",
+      "recognized": "он и доктор",
+      "exact": false,
+      "ms": 1020.62
+    },
+    {
+      "expected": "Продолжи музыку",
+      "recognized": "подруги буги ту",
+      "exact": false,
+      "ms": 1074.36
+    },
+    {
+      "expected": "Найди документы",
+      "recognized": "мои документы",
+      "exact": false,
+      "ms": 888.99
+    },
+    {
+      "expected": "Покажи в папке",
+      "recognized": "покажи папки",
+      "exact": false,
+      "ms": 582.73
+    },
+    {
+      "expected": "Открой проект",
+      "recognized": "открой проект",
+      "exact": true,
+      "ms": 738.43
+    },
+    {
+      "expected": "Поставь таймер на пять минут",
+      "recognized": "поставь таймер на пять минут",
+      "exact": true,
+      "ms": 778.42
+    },
+    {
+      "expected": "Поставь таймер на двадцать пять минут",
+      "recognized": "послав табельного двадцать пять минут",
+      "exact": false,
+      "ms": 946.56
+    },
+    {
+      "expected": "Поставь таймер на пятьдесят минут",
+      "recognized": "послав так быть на пять минут",
+      "exact": false,
+      "ms": 974.88
+    },
+    {
+      "expected": "Поставь таймер на сорок минут",
+      "recognized": "послав так быть лет сорок минут",
+      "exact": false,
+      "ms": 788.04
+    },
+    {
+      "expected": "Поставь таймер на одну минуту",
+      "recognized": "послав табельного ты и педикюр",
+      "exact": false,
+      "ms": 762.0
+    },
+    {
+      "expected": "Сколько осталось",
+      "recognized": "сколько осталось",
+      "exact": true,
+      "ms": 607.76
+    },
+    {
+      "expected": "Отмени таймер",
+      "recognized": "победит эбби",
+      "exact": false,
+      "ms": 1139.46
+    },
+    {
+      "expected": "Пора кодить",
+      "recognized": "пора гид",
+      "exact": false,
+      "ms": 665.83
+    },
+    {
+      "expected": "Учёба",
+      "recognized": "схема",
+      "exact": false,
+      "ms": 1015.16
+    },
+    {
+      "expected": "Перерыв",
+      "recognized": "египет",
+      "exact": false,
+      "ms": 581.94
+    },
+    {
+      "expected": "Открой браузер",
+      "recognized": "открой",
+      "exact": false,
+      "ms": 516.56
+    },
+    {
+      "expected": "Не открывай редактор",
+      "recognized": "эмаль и доктор",
+      "exact": false,
+      "ms": 1024.55
+    },
+    {
+      "expected": "Поставь музыку на паузу",
+      "recognized": "послав будет туда паузу",
+      "exact": false,
+      "ms": 843.27
+    },
+    {
+      "expected": "Дальше",
+      "recognized": "ночью",
+      "exact": false,
+      "ms": 602.54
+    },
+    {
+      "expected": "Покажи сценарии",
+      "recognized": "покажи где",
+      "exact": false,
+      "ms": 1085.12
+    },
+    {
+      "expected": "Очистить контекст",
+      "recognized": "обхитрить контекст",
+      "exact": false,
+      "ms": 899.23
+    },
+    {
+      "expected": "Засеки десять минут",
+      "recognized": "на свет и где от бегут",
+      "exact": false,
+      "ms": 1253.23
+    },
+    {
+      "expected": "Создай заметку",
+      "recognized": "сорта и нам метки",
+      "exact": false,
+      "ms": 665.55
+    },
+    {
+      "expected": "Открой второй",
+      "recognized": "открой второй",
+      "exact": true,
+      "ms": 721.79
+    },
+    {
+      "expected": "Покажи его в папке",
+      "recognized": "покажу его факт и",
+      "exact": false,
+      "ms": 745.91
+    },
+    {
+      "expected": "Найди последнюю лабу по физике",
+      "recognized": "и последнюю попов и и",
+      "exact": false,
+      "ms": 1129.12
+    },
+    {
+      "expected": "Мои плейлисты",
+      "recognized": "майкл игристые",
+      "exact": false,
+      "ms": 880.05
+    }
+  ]
+}
