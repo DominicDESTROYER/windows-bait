@@ -1,0 +1,571 @@
+{
+  "program": "Байт 1.0.0",
+  "environment": "Wine 11.0 / Qt Windows / Xorg 1364 × 1024",
+  "unit": "logical pixels",
+  "runs": [
+    {
+      "scale_pct": 175,
+      "available": [
+        779,
+        585
+      ],
+      "views": [
+        {
+          "window": "initial",
+          "width": 718,
+          "height": 554,
+          "max_vertical_scroll": 56,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "start",
+          "width": 767,
+          "height": 537,
+          "max_vertical_scroll": 144,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "home",
+          "width": 718,
+          "height": 554,
+          "max_vertical_scroll": 56,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "search",
+          "width": 718,
+          "height": 499,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "coding",
+          "width": 718,
+          "height": 554,
+          "max_vertical_scroll": 45,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "study",
+          "width": 718,
+          "height": 494,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "lab",
+          "width": 718,
+          "height": 554,
+          "max_vertical_scroll": 149,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "edits",
+          "width": 718,
+          "height": 554,
+          "max_vertical_scroll": 254,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "preview",
+          "width": 718,
+          "height": 554,
+          "max_vertical_scroll": 61,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "conflict",
+          "width": 718,
+          "height": 554,
+          "max_vertical_scroll": 92,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "welcome",
+          "width": 767,
+          "height": 537,
+          "max_vertical_scroll": 144,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "scenarios",
+          "width": 767,
+          "height": 537,
+          "max_vertical_scroll": 90,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "roots",
+          "width": 767,
+          "height": 537,
+          "max_vertical_scroll": 90,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "apps",
+          "width": 767,
+          "height": 537,
+          "max_vertical_scroll": 90,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "projects",
+          "width": 767,
+          "height": 537,
+          "max_vertical_scroll": 90,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "sites",
+          "width": 767,
+          "height": 537,
+          "max_vertical_scroll": 90,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "timers",
+          "width": 767,
+          "height": 537,
+          "max_vertical_scroll": 90,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "music",
+          "width": 767,
+          "height": 537,
+          "max_vertical_scroll": 108,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "model",
+          "width": 767,
+          "height": 537,
+          "max_vertical_scroll": 90,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "journal",
+          "width": 767,
+          "height": 537,
+          "max_vertical_scroll": 90,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "settings",
+          "width": 767,
+          "height": 537,
+          "max_vertical_scroll": 181,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "selfcheck",
+          "width": 665,
+          "height": 420,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "editor",
+          "width": 751,
+          "height": 531,
+          "max_vertical_scroll": 86,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "editor1",
+          "width": 751,
+          "height": 531,
+          "max_vertical_scroll": 86,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "editor2",
+          "width": 751,
+          "height": 531,
+          "max_vertical_scroll": 86,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "CreateForm",
+          "width": 508,
+          "height": 448,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "RootForm",
+          "width": 508,
+          "height": 531,
+          "max_vertical_scroll": 35,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "ProjectForm",
+          "width": 508,
+          "height": 419,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "ScheduleForm",
+          "width": 508,
+          "height": 401,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "ValuesDialog",
+          "width": 490,
+          "height": 278,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "StepForm",
+          "width": 565,
+          "height": 410,
+          "max_vertical_scroll": 13,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "VerifyDialog",
+          "width": 636,
+          "height": 508,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "yandex",
+          "width": 530,
+          "height": 327,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "spotify",
+          "width": 530,
+          "height": 433,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "player",
+          "width": 767,
+          "height": 537,
+          "max_vertical_scroll": 90,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "catalog",
+          "width": 767,
+          "height": 537,
+          "max_vertical_scroll": 133,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "diagnosis",
+          "width": 767,
+          "height": 537,
+          "max_vertical_scroll": 133,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "notice",
+          "width": 376,
+          "height": 127,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "pet",
+          "width": 150,
+          "height": 102,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        }
+      ]
+    },
+    {
+      "scale_pct": 200,
+      "available": [
+        682,
+        512
+      ],
+      "views": [
+        {
+          "window": "initial",
+          "width": 682,
+          "height": 481,
+          "max_vertical_scroll": 129,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "start",
+          "width": 670,
+          "height": 464,
+          "max_vertical_scroll": 217,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "home",
+          "width": 682,
+          "height": 481,
+          "max_vertical_scroll": 129,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "search",
+          "width": 682,
+          "height": 481,
+          "max_vertical_scroll": 18,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "coding",
+          "width": 682,
+          "height": 481,
+          "max_vertical_scroll": 118,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "study",
+          "width": 682,
+          "height": 481,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "lab",
+          "width": 682,
+          "height": 481,
+          "max_vertical_scroll": 222,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "edits",
+          "width": 682,
+          "height": 481,
+          "max_vertical_scroll": 327,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "preview",
+          "width": 682,
+          "height": 481,
+          "max_vertical_scroll": 134,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "conflict",
+          "width": 682,
+          "height": 481,
+          "max_vertical_scroll": 165,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "welcome",
+          "width": 670,
+          "height": 464,
+          "max_vertical_scroll": 217,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "scenarios",
+          "width": 670,
+          "height": 464,
+          "max_vertical_scroll": 92,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "roots",
+          "width": 670,
+          "height": 464,
+          "max_vertical_scroll": 92,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "apps",
+          "width": 670,
+          "height": 464,
+          "max_vertical_scroll": 92,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "projects",
+          "width": 670,
+          "height": 464,
+          "max_vertical_scroll": 92,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "sites",
+          "width": 670,
+          "height": 464,
+          "max_vertical_scroll": 92,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "timers",
+          "width": 670,
+          "height": 464,
+          "max_vertical_scroll": 92,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "music",
+          "width": 670,
+          "height": 464,
+          "max_vertical_scroll": 181,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "model",
+          "width": 670,
+          "height": 464,
+          "max_vertical_scroll": 112,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "journal",
+          "width": 670,
+          "height": 464,
+          "max_vertical_scroll": 92,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "settings",
+          "width": 670,
+          "height": 464,
+          "max_vertical_scroll": 254,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "selfcheck",
+          "width": 665,
+          "height": 420,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "editor",
+          "width": 654,
+          "height": 458,
+          "max_vertical_scroll": 159,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "editor1",
+          "width": 654,
+          "height": 458,
+          "max_vertical_scroll": 159,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "editor2",
+          "width": 654,
+          "height": 458,
+          "max_vertical_scroll": 159,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "CreateForm",
+          "width": 508,
+          "height": 448,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "RootForm",
+          "width": 508,
+          "height": 458,
+          "max_vertical_scroll": 108,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "ProjectForm",
+          "width": 508,
+          "height": 419,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "ScheduleForm",
+          "width": 508,
+          "height": 401,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "ValuesDialog",
+          "width": 490,
+          "height": 278,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "StepForm",
+          "width": 565,
+          "height": 401,
+          "max_vertical_scroll": 22,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "VerifyDialog",
+          "width": 636,
+          "height": 458,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "yandex",
+          "width": 530,
+          "height": 327,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "spotify",
+          "width": 530,
+          "height": 432,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "player",
+          "width": 670,
+          "height": 464,
+          "max_vertical_scroll": 163,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "catalog",
+          "width": 670,
+          "height": 464,
+          "max_vertical_scroll": 206,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "diagnosis",
+          "width": 670,
+          "height": 464,
+          "max_vertical_scroll": 206,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "notice",
+          "width": 376,
+          "height": 127,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "pet",
+          "width": 150,
+          "height": 102,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        }
+      ]
+    }
+  ]
+}

@@ -90,14 +90,19 @@ class Settings(QDialog):
         layout.setSpacing(0)
         side = QFrame()
         side.setObjectName("sidebar")
-        side.setFixedWidth(206)
+        narrow = self.width() < 810
+        compact = self.width() < 765
+        side.setFixedWidth(72 if compact else 190 if narrow else 206)
         nav = QVBoxLayout(side)
-        nav.setContentsMargins(14, 20, 14, 16)
+        inset = 6 if narrow else 14
+        nav.setContentsMargins(inset, 9 if compact else 20, inset, 9 if compact else 16)
         nav.setSpacing(5)
-        logo = brand()
+        logo = brand(compact=compact)
+        if compact:
+            logo.insertStretch(0)
         logo.addStretch()
         nav.addLayout(logo)
-        nav.addSpacing(12)
+        nav.addSpacing(3 if compact else 12)
         rail = QScrollArea()
         rail.setWidgetResizable(True)
         rail.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -115,7 +120,11 @@ class Settings(QDialog):
         self.stack = QStackedWidget()
         self.pages = {}
         for i, (key, (name, symbol)) in enumerate(PAGES.items()):
-            item = button(" " + name, None, "nav", symbol)
+            item = button("" if compact else " " + name, None, "nav", symbol)
+            if compact:
+                item.setToolTip(name)
+                item.setAccessibleName(name)
+                item.setStyleSheet("text-align: center; padding: 6px;")
             item.setCheckable(True)
             self.nav.addButton(item, i)
             item.clicked.connect(lambda checked=False, page=key: self.select(page))
@@ -128,18 +137,25 @@ class Settings(QDialog):
             wrapper.setWidget(panel)
             self.stack.addWidget(wrapper)
             page = QVBoxLayout(panel)
-            margin = 18 if self.width() < 850 else 28
+            margin = 14 if narrow else 18 if self.width() < 850 else 28
             page.setContentsMargins(margin, 26, margin, 20)
             page.setSpacing(13)
             page.addWidget(label(name, "title"))
             self.pages[key] = page
         links.addStretch()
-        nav.addWidget(button("К командам", self.accept, "soft", "back"))
+        back = button("" if compact else "К командам", self.accept, "soft", "back")
+        back.setAccessibleName("К командам")
+        if compact:
+            back.setToolTip("К командам")
+        nav.addWidget(back)
         nav.addSpacing(6)
         bottom = horizontal()
-        bottom.addWidget(label(f"Байт   ·   {__version__}", "small"))
+        if not compact:
+            bottom.addWidget(label(f"Байт   ·   {__version__}", "small"))
         bottom.addStretch()
         bottom.addWidget(tool("close", "Выйти из Байта", self.quit_requested.emit))
+        if compact:
+            bottom.addStretch()
         nav.addLayout(bottom)
         layout.addWidget(side)
         layout.addWidget(self.stack, 1)

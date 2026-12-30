@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QLineEdit,
     QPlainTextEdit,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -16,7 +17,7 @@ from byte.core.documents import FORMATS, templates
 from byte.core.types import ActionPlan, ByteError, Creation, Op, Project, Rights, Root, Template
 from byte.search.text import alias_key
 from byte.storage.database import Store
-from byte.ui.widgets import Dropdown, ask, button, group, horizontal, label, tool
+from byte.ui.widgets import Dropdown, ask, button, dialog_fields, group, horizontal, label, tool
 from byte.windows.filesystem import check_name, folder_ref, path_for, user_error
 
 
@@ -50,9 +51,9 @@ class Form(QDialog):
         self.outer.setContentsMargins(26, 22, 26, 22)
         self.outer.setSpacing(12)
         self.outer.addWidget(label(title, "title"))
-        self.body = QVBoxLayout()
-        self.body.setSpacing(8)
-        self.outer.addLayout(self.body)
+        available = self.screen().availableGeometry().height()
+        self.body = dialog_fields(self.outer, scroll=available < 710)
+        self.setMaximumHeight(max(320, available - 54))
         self.error = label("", "error", wrap=True)
         self.error.hide()
         self.outer.addWidget(self.error)
@@ -67,9 +68,24 @@ class Form(QDialog):
     def field(self, title: str, widget: QWidget) -> None:
         self.body.addWidget(label(title, "overline"))
         widget.setAccessibleName(title)
+        if isinstance(widget, Dropdown):
+            widget.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+            widget.setToolTip(widget.currentText())
+            widget.currentTextChanged.connect(widget.setToolTip)
         self.body.addWidget(widget)
         if isinstance(widget, QLineEdit) and widget is getattr(self, "name", None):
             widget.setFocus()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self.body.parentWidget() is not self:
+            # Qt limits the automatic dialog size to two thirds of the screen.
+            # Use the remaining space before asking users to scroll.
+            content = self.body.sizeHint().height()
+            padding = self.height() - self.body.parentWidget().parentWidget().height()
+            self.resize(
+                self.width(), min(self.maximumHeight(), max(self.height(), content + padding))
+            )
 
     def save(self):
         try:
@@ -101,7 +117,7 @@ class RootForm(Form):
         self.search = QCheckBox("Искать по именам и датам")
         self.open = QCheckBox("Открывать в Windows")
         self.create = QCheckBox("Создавать папки и документы")
-        self.dev = QCheckBox("Папка разработки · разрешить создание C, C++, H и Python")
+        self.dev = QCheckBox("Папка разработки · создавать C, C++, H и Python")
         self.dev.setChecked(bool(existing and store.development(existing.id)))
         self.create.toggled.connect(self.dev.setEnabled)
         self.default = QCheckBox("Сохранять сюда заметки по умолчанию")

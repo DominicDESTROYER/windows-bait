@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QLayout,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QSizePolicy,
     QToolButton,
     QVBoxLayout,
@@ -84,12 +85,35 @@ def horizontal(spacing: int = 8) -> QHBoxLayout:
     return row
 
 
-def brand() -> QHBoxLayout:
+def dialog_fields(parent: QVBoxLayout, *, scroll: bool, spacing: int = 8) -> QVBoxLayout:
+    """Keep the title and confirmation buttons outside the scrolling region."""
+    fields = QVBoxLayout()
+    fields.setSpacing(spacing)
+    if not scroll:
+        parent.addLayout(fields, 1)
+        return fields
+    panel = QWidget()
+    panel.setObjectName("fields")
+    panel.setStyleSheet("QWidget#fields { background: white; }")
+    panel.setLayout(fields)
+    fields.setContentsMargins(0, 0, 6, 0)
+    area = QScrollArea()
+    area.setWidgetResizable(True)
+    area.setWidget(panel)
+    area.setObjectName("dialogFields")
+    area.setSizeAdjustPolicy(QScrollArea.SizeAdjustPolicy.AdjustToContents)
+    parent.addWidget(area, 1)
+    return fields
+
+
+def brand(*, compact: bool = False) -> QHBoxLayout:
     row = horizontal(9)
     logo = label()
     logo.setPixmap(cat(42))
+    logo.setAccessibleName("Байт")
     row.addWidget(logo)
-    row.addWidget(label("Байт", "brand"))
+    if not compact:
+        row.addWidget(label("Байт", "brand"))
     return row
 
 

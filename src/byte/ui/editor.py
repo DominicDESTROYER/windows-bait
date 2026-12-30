@@ -36,7 +36,7 @@ from byte.ui.scenario_forms import (
     ValuesDialog,
 )
 from byte.ui.theme import graphic
-from byte.ui.widgets import button, horizontal, label, tool
+from byte.ui.widgets import button, dialog_fields, horizontal, label, tool
 from byte.windows.filesystem import user_error
 
 
@@ -96,7 +96,7 @@ class VerifyDialog(QDialog):
     def __init__(self, parent, runner, jobs, entry, values, *, trust=False):
         super().__init__(parent)
         self.setWindowTitle("Байт · Проверка сценария")
-        self.resize(636, 508)
+        self.resize(636, min(508, self.screen().availableGeometry().height() - 54))
         self.worker = Runner(runner.store, runner.launcher, runner.services)
         self.cancel = threading.Event()
         self.plan = None
@@ -187,11 +187,15 @@ class Editor(QDialog):
         self.unique = identifier()
         self.setWindowTitle("Байт · Конструктор сценариев")
         area = self.screen().availableGeometry()
-        self.resize(min(836, area.width() - 70), min(688, area.height() - 66))
-        self.setMinimumSize(640, 482)
+        compact = area.height() < 780
+        self.resize(min(836, area.width() - 28), min(688, area.height() - 54))
+        self.setMinimumSize(min(640, area.width() - 28), min(482, area.height() - 54))
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(24, 18, 24, 17)
-        outer.setSpacing(10)
+        if compact:
+            outer.setContentsMargins(16, 10, 16, 10)
+        else:
+            outer.setContentsMargins(24, 18, 24, 17)
+        outer.setSpacing(7 if compact else 10)
         head = horizontal()
         title = (
             ("Редактировать сценарий" if entry and entry.revision else "Новый сценарий")
@@ -209,8 +213,9 @@ class Editor(QDialog):
             )
         )
         outer.addLayout(head)
+        body = dialog_fields(outer, scroll=compact, spacing=outer.spacing())
         if message:
-            outer.addWidget(label(message, "muted", wrap=True))
+            body.addWidget(label(message, "muted", wrap=True))
         form = QFormLayout()
         form.setVerticalSpacing(7)
         self.name = QLineEdit()
@@ -225,10 +230,12 @@ class Editor(QDialog):
             form.addRow(label("Точные фразы", "overline"), self.phrases)
         else:
             self.phrases.hide()
-        outer.addLayout(form)
+        body.addLayout(form)
         self.tabs = QTabWidget()
-        outer.addWidget(self.tabs, 1)
+        body.addWidget(self.tabs, 1)
         self.steps = inventory("Шаги сценария")
+        if compact:
+            self.steps.setMinimumHeight(98)
         self.steps.setObjectName("blocks")
         self.steps.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
         self.steps.setDefaultDropAction(Qt.DropAction.MoveAction)
@@ -310,8 +317,8 @@ class Editor(QDialog):
             settings.addStretch()
             settings.addWidget(label("Горячая клавиша", "muted"))
             settings.addWidget(self.shortcut)
-            outer.addLayout(settings)
-        outer.addWidget(
+            body.addLayout(settings)
+        body.addWidget(
             label(
                 "Проверка не запускает программы. Изменения шагов и привязок сбрасывают доверие.",
                 "small",

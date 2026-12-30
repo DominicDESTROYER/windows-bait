@@ -3,8 +3,9 @@
 import time
 
 import pytest
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QPushButton
+from PySide6.QtCore import QRect, Qt
+from PySide6.QtGui import QScreen
+from PySide6.QtWidgets import QPushButton, QScrollArea
 
 from byte.ai.commands import as_template
 from byte.ai.voice import Recording
@@ -15,8 +16,9 @@ from byte.music.simulator import MemoryVault, Player
 from byte.storage.library import Entry, imported
 from byte.ui import runtime
 from byte.ui.editor import Editor, VerifyDialog
+from byte.ui.forms import RootForm
 from byte.ui.scenario_forms import StepForm, ValuesDialog
-from byte.ui.settings import PAGES
+from byte.ui.settings import PAGES, Settings
 from byte.ui.theme import apply_theme
 from byte.windows.hotkey import MOD_NOREPEAT, ScenarioKeys
 
@@ -170,6 +172,51 @@ def test_import_check_edit_revert_and_double_launch(qtbot, session, store):
     assert len(r.services.alarms.pending()) == 1
     assert store.db.execute("SELECT COUNT(*) FROM runs").fetchone()[0] == 1
     assert not r.library.entry(saved.scenario.id).trusted
+
+
+def test_short_screen_keeps_confirmation_visible(session, qtbot, root, store, monkeypatch):
+    # A 1364 × 1024 display at 175%. Test the dialog layout even on a large CI screen.
+    bounds = QRect(0, 0, 779, 585)
+    monkeypatch.setattr(QScreen, "availableGeometry", lambda screen: bounds)
+    dialogs = (
+        Editor(session.settings, session.runner, session.jobs, as_template(store, STUDY)),
+        RootForm(session.settings, store, root.path, root),
+    )
+    for window in dialogs:
+        qtbot.addWidget(window)
+        window.show()
+        area = window.findChild(QScrollArea, "dialogFields")
+        assert area and area.isVisible()
+        assert window.height() <= bounds.height() - 48
+        assert window.width() < bounds.width()
+        assert area.horizontalScrollBar().maximum() == 0
+        corner = window.submit.mapTo(window, window.submit.rect().bottomRight())
+        assert window.rect().contains(corner)
+        bar = area.verticalScrollBar()
+        bar.setValue(bar.maximum())
+        assert window.submit.isVisible()
+        assert window.submit.mapTo(window, window.submit.rect().bottomRight()) == corner
+        window.reject()
+
+
+def test_narrow_navigation_is_labelled_and_usable(session, qtbot, store, monkeypatch):
+    bounds = QRect(0, 0, 682, 512)
+    monkeypatch.setattr(QScreen, "availableGeometry", lambda screen: bounds)
+    window = Settings(
+        store, session.index, session.hotkey, runner=session.runner, jobs=session.jobs
+    )
+    qtbot.addWidget(window)
+    window.show_page("welcome")
+    assert window.width() < bounds.width() and window.height() <= bounds.height() - 48
+    for index, (caption, _) in enumerate(PAGES.values()):
+        nav = window.nav.button(index)
+        assert nav.toolTip() == nav.accessibleName() == caption
+        nav.click()
+        assert nav.isChecked() and window.stack.currentIndex() == index
+        area = window.stack.currentWidget()
+        qtbot.waitUntil(area.isVisible)
+        assert area.horizontalScrollBar().maximum() == 0
+    window.reject()
 
 
 def test_editor_blocks_bindings_and_invalid_dependency(session, qtbot, root, store):
