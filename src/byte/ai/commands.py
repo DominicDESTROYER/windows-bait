@@ -705,8 +705,9 @@ class Router:
                     ),
                 )
             return self._compound(PARTS.split(text), context, cancelled, make_draft=True)
-        if not UNSUPPORTED.search(text):
-            explicit = re.sub(r"^(?:запусти|выполни) сценарий ", "", key)
+        explicit = re.sub(r"^(?:запусти|выполни) сценарий ", "", key)
+        if not UNSUPPORTED.search(explicit):
+            explicit = unquote(explicit)
             matched = self.library.match(explicit)
             if matched:
                 return choose("Выберите сценарий", [self.scenario(e) for e in matched])

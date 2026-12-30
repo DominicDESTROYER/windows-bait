@@ -77,7 +77,12 @@ def smoke_test(app: QApplication) -> int:
     check_components()
     diagnostics = run_checks()
     if sys.stdout:
-        print(summary(diagnostics))
+        try:
+            print(summary(diagnostics))
+        except UnicodeEncodeError:
+            # A redirected Windows console may still use a legacy code page.
+            for result in diagnostics:
+                print(f"{result.code} {result.milliseconds} ms")
     if any(row.code != "ok" for row in diagnostics):
         return 1
     with tempfile.TemporaryDirectory() as work:

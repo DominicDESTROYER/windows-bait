@@ -145,6 +145,29 @@ def test_t11_unsupported_context_explicit_link_only(rig, launcher):
         hub.open(item)
 
 
+def test_t11_playlist_link_opt_in_without_a_pinned_device(rig, launcher):
+    hub, player, _ = rig
+    item = hub.catalog("yandex")[0]
+    player.switch()
+    hub.devices("yandex")
+    assert not hub.selection("yandex")[0]
+    with pytest.raises(ByteError) as err:
+        control(hub, Op.PLAY, item=item)
+    assert err.value.code == "device"
+    link = control(hub, Op.PLAY, item=item, open_link=True)
+    player.error = "offline"
+    hub.probe(link)
+    assert not launcher.calls
+    assert "не подтверждён" in hub.perform(link).warning
+    assert launcher.calls == [("browse", item.url)] and not player.controlled
+    player.error = ""
+    hub.select("yandex", "phone")
+    with pytest.raises(ByteError) as err:
+        hub.perform(link)
+    assert err.value.code == "device_changed"
+    assert len(launcher.calls) == 1 and not player.controlled
+
+
 def test_t11_confirmation_deadline_no_repeat_and_spotify_probe(rig):
     hub, _, clock = rig
     spotify = Player("spotify")

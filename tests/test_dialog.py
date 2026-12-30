@@ -127,6 +127,8 @@ def test_scenario_creation_and_exact_phrase_collision(store, router, app_factory
     assert coding.entry.bindings == {"app.vscode": app.id, "project.neural": project.id}
     lib = Library(store)
     one = lib.save(Entry(REST, {}))
+    for command in ("Выполни сценарий Перерыв", "Запусти сценарий «Перерыв»"):
+        assert router.route(command, Context()).entry == one
     raw = one.scenario.model_dump(mode="json")
     raw.update(id="other", name="Разминка")
     lib.save(Entry(parse_scenario(raw), {}))

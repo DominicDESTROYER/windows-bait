@@ -290,6 +290,9 @@ class MusicHub:
         """Read-only preflight, including current device capabilities."""
         self.validate(plan)
         s = plan.service
+        if not s.device:
+            # validate() only allows a missing target for explicit playlist links.
+            return
         with self._guard(s.provider):
             try:
                 self._check(self._client(s.provider), plan)
@@ -340,6 +343,14 @@ class MusicHub:
 
         with self._guard(name):
             check_cancel()
+            if not s.device:
+                # The active client may belong to a different device. Do not query
+                # it or turn an explicit link into permission to control a player.
+                self.validate(plan)
+                self.browse(link_for(name, s.key))
+                return Result(
+                    "Открыта страница плейлиста.", warning="Запуск музыки не подтверждён."
+                )
             client = self._client(name)
             try:
                 self._check(client, plan, testing=testing)
