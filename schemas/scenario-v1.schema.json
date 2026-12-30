@@ -1,0 +1,773 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "CreateStep": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "on_error": {
+          "default": "stop",
+          "enum": [
+            "stop",
+            "continue"
+          ],
+          "title": "On Error",
+          "type": "string"
+        },
+        "op": {
+          "const": "note.create",
+          "title": "Op",
+          "type": "string"
+        },
+        "folder": {
+          "pattern": "^(app|project|folder|file|site|playlist|param|result)\\.[a-z][a-z0-9_-]{0,47}$",
+          "title": "Folder",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 255,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "template": {
+          "default": "note",
+          "enum": [
+            "note",
+            "empty",
+            "tasks",
+            "starter",
+            "table"
+          ],
+          "title": "Template",
+          "type": "string"
+        },
+        "open_after": {
+          "default": false,
+          "title": "Open After",
+          "type": "boolean"
+        },
+        "separator": {
+          "default": ",",
+          "enum": [
+            ",",
+            ";"
+          ],
+          "title": "Separator",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "folder",
+        "name"
+      ],
+      "title": "CreateStep",
+      "type": "object"
+    },
+    "DocumentStep": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "on_error": {
+          "default": "stop",
+          "enum": [
+            "stop",
+            "continue"
+          ],
+          "title": "On Error",
+          "type": "string"
+        },
+        "op": {
+          "enum": [
+            "document.open",
+            "document.reveal"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "file": {
+          "pattern": "^(app|project|folder|file|site|playlist|param|result)\\.[a-z][a-z0-9_-]{0,47}$",
+          "title": "File",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "file"
+      ],
+      "title": "DocumentStep",
+      "type": "object"
+    },
+    "FolderStep": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "on_error": {
+          "default": "stop",
+          "enum": [
+            "stop",
+            "continue"
+          ],
+          "title": "On Error",
+          "type": "string"
+        },
+        "op": {
+          "const": "folder.open",
+          "title": "Op",
+          "type": "string"
+        },
+        "folder": {
+          "pattern": "^(app|project|folder|file|site|playlist|param|result)\\.[a-z][a-z0-9_-]{0,47}$",
+          "title": "Folder",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "folder"
+      ],
+      "title": "FolderStep",
+      "type": "object"
+    },
+    "LaunchStep": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "on_error": {
+          "default": "stop",
+          "enum": [
+            "stop",
+            "continue"
+          ],
+          "title": "On Error",
+          "type": "string"
+        },
+        "op": {
+          "const": "app.launch",
+          "title": "Op",
+          "type": "string"
+        },
+        "app": {
+          "pattern": "^(app|project|folder|file|site|playlist|param|result)\\.[a-z][a-z0-9_-]{0,47}$",
+          "title": "App",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "app"
+      ],
+      "title": "LaunchStep",
+      "type": "object"
+    },
+    "MakeFolderStep": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "on_error": {
+          "default": "stop",
+          "enum": [
+            "stop",
+            "continue"
+          ],
+          "title": "On Error",
+          "type": "string"
+        },
+        "op": {
+          "const": "folder.create",
+          "title": "Op",
+          "type": "string"
+        },
+        "folder": {
+          "pattern": "^(app|project|folder|file|site|playlist|param|result)\\.[a-z][a-z0-9_-]{0,47}$",
+          "title": "Folder",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 255,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "layout": {
+          "default": "empty",
+          "enum": [
+            "empty",
+            "project",
+            "study"
+          ],
+          "title": "Layout",
+          "type": "string"
+        },
+        "open_after": {
+          "default": false,
+          "title": "Open After",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "folder",
+        "name"
+      ],
+      "title": "MakeFolderStep",
+      "type": "object"
+    },
+    "Parameter": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "text",
+            "number",
+            "date",
+            "project",
+            "folder"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "default": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Default"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "label"
+      ],
+      "title": "Parameter",
+      "type": "object"
+    },
+    "PlaybackStep": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "on_error": {
+          "default": "stop",
+          "enum": [
+            "stop",
+            "continue"
+          ],
+          "title": "On Error",
+          "type": "string"
+        },
+        "op": {
+          "enum": [
+            "music.pause",
+            "music.resume",
+            "music.next",
+            "music.previous",
+            "music.state"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "provider": {
+          "enum": [
+            "yandex",
+            "spotify"
+          ],
+          "title": "Provider",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "provider"
+      ],
+      "title": "PlaybackStep",
+      "type": "object"
+    },
+    "PlaylistStep": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "on_error": {
+          "default": "stop",
+          "enum": [
+            "stop",
+            "continue"
+          ],
+          "title": "On Error",
+          "type": "string"
+        },
+        "op": {
+          "const": "music.play_context",
+          "title": "Op",
+          "type": "string"
+        },
+        "provider": {
+          "enum": [
+            "yandex",
+            "spotify"
+          ],
+          "title": "Provider",
+          "type": "string"
+        },
+        "playlist": {
+          "pattern": "^(app|project|folder|file|site|playlist|param|result)\\.[a-z][a-z0-9_-]{0,47}$",
+          "title": "Playlist",
+          "type": "string"
+        },
+        "open_link": {
+          "default": false,
+          "title": "Open Link",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "provider",
+        "playlist"
+      ],
+      "title": "PlaylistStep",
+      "type": "object"
+    },
+    "ProjectStep": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "on_error": {
+          "default": "stop",
+          "enum": [
+            "stop",
+            "continue"
+          ],
+          "title": "On Error",
+          "type": "string"
+        },
+        "op": {
+          "const": "project.open",
+          "title": "Op",
+          "type": "string"
+        },
+        "project": {
+          "pattern": "^(app|project|folder|file|site|playlist|param|result)\\.[a-z][a-z0-9_-]{0,47}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "app": {
+          "anyOf": [
+            {
+              "pattern": "^(app|project|folder|file|site|playlist|param|result)\\.[a-z][a-z0-9_-]{0,47}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "App"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "project"
+      ],
+      "title": "ProjectStep",
+      "type": "object"
+    },
+    "ReminderStep": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "on_error": {
+          "default": "stop",
+          "enum": [
+            "stop",
+            "continue"
+          ],
+          "title": "On Error",
+          "type": "string"
+        },
+        "op": {
+          "const": "reminder.add",
+          "title": "Op",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "at": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "At"
+        },
+        "after_minutes": {
+          "anyOf": [
+            {
+              "maximum": 525600,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "After Minutes"
+        },
+        "app": {
+          "anyOf": [
+            {
+              "pattern": "^(app|project|folder|file|site|playlist|param|result)\\.[a-z][a-z0-9_-]{0,47}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "App"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "label"
+      ],
+      "title": "ReminderStep",
+      "type": "object"
+    },
+    "SiteStep": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "on_error": {
+          "default": "stop",
+          "enum": [
+            "stop",
+            "continue"
+          ],
+          "title": "On Error",
+          "type": "string"
+        },
+        "op": {
+          "const": "site.open",
+          "title": "Op",
+          "type": "string"
+        },
+        "site": {
+          "pattern": "^(app|project|folder|file|site|playlist|param|result)\\.[a-z][a-z0-9_-]{0,47}$",
+          "title": "Site",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "site"
+      ],
+      "title": "SiteStep",
+      "type": "object"
+    },
+    "TimerStep": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "on_error": {
+          "default": "stop",
+          "enum": [
+            "stop",
+            "continue"
+          ],
+          "title": "On Error",
+          "type": "string"
+        },
+        "op": {
+          "const": "timer.start",
+          "title": "Op",
+          "type": "string"
+        },
+        "minutes": {
+          "anyOf": [
+            {
+              "maximum": 180,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "pattern": "^param\\.[a-z][a-z0-9_-]{0,47}$",
+              "type": "string"
+            }
+          ],
+          "title": "Minutes"
+        },
+        "label": {
+          "default": "Таймер",
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "minutes"
+      ],
+      "title": "TimerStep",
+      "type": "object"
+    },
+    "VolumeStep": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "on_error": {
+          "default": "stop",
+          "enum": [
+            "stop",
+            "continue"
+          ],
+          "title": "On Error",
+          "type": "string"
+        },
+        "op": {
+          "const": "music.volume",
+          "title": "Op",
+          "type": "string"
+        },
+        "provider": {
+          "enum": [
+            "yandex",
+            "spotify"
+          ],
+          "title": "Provider",
+          "type": "string"
+        },
+        "percent": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "pattern": "^param\\.[a-z][a-z0-9_-]{0,47}$",
+              "type": "string"
+            }
+          ],
+          "title": "Percent"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "provider",
+        "percent"
+      ],
+      "title": "VolumeStep",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "id": {
+      "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "phrases": {
+      "default": [],
+      "items": {
+        "maxLength": 100,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 16,
+      "title": "Phrases",
+      "type": "array"
+    },
+    "parameters": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Parameter"
+      },
+      "maxItems": 16,
+      "title": "Parameters",
+      "type": "array"
+    },
+    "steps": {
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "app.launch": "#/$defs/LaunchStep",
+            "document.open": "#/$defs/DocumentStep",
+            "document.reveal": "#/$defs/DocumentStep",
+            "folder.create": "#/$defs/MakeFolderStep",
+            "folder.open": "#/$defs/FolderStep",
+            "music.next": "#/$defs/PlaybackStep",
+            "music.pause": "#/$defs/PlaybackStep",
+            "music.play_context": "#/$defs/PlaylistStep",
+            "music.previous": "#/$defs/PlaybackStep",
+            "music.resume": "#/$defs/PlaybackStep",
+            "music.state": "#/$defs/PlaybackStep",
+            "music.volume": "#/$defs/VolumeStep",
+            "note.create": "#/$defs/CreateStep",
+            "project.open": "#/$defs/ProjectStep",
+            "reminder.add": "#/$defs/ReminderStep",
+            "site.open": "#/$defs/SiteStep",
+            "timer.start": "#/$defs/TimerStep"
+          },
+          "propertyName": "op"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/LaunchStep"
+          },
+          {
+            "$ref": "#/$defs/ProjectStep"
+          },
+          {
+            "$ref": "#/$defs/FolderStep"
+          },
+          {
+            "$ref": "#/$defs/DocumentStep"
+          },
+          {
+            "$ref": "#/$defs/CreateStep"
+          },
+          {
+            "$ref": "#/$defs/MakeFolderStep"
+          },
+          {
+            "$ref": "#/$defs/TimerStep"
+          },
+          {
+            "$ref": "#/$defs/ReminderStep"
+          },
+          {
+            "$ref": "#/$defs/SiteStep"
+          },
+          {
+            "$ref": "#/$defs/PlaybackStep"
+          },
+          {
+            "$ref": "#/$defs/VolumeStep"
+          },
+          {
+            "$ref": "#/$defs/PlaylistStep"
+          }
+        ]
+      },
+      "maxItems": 20,
+      "minItems": 1,
+      "title": "Steps",
+      "type": "array"
+    }
+  },
+  "required": [
+    "version",
+    "id",
+    "name",
+    "steps"
+  ],
+  "title": "Scenario",
+  "type": "object"
+}

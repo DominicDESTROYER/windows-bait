@@ -46,6 +46,62 @@ PRAGMA user_version=1;
 COMMIT;
 """
 
+_MIGRATE_V2 = """
+BEGIN IMMEDIATE;
+CREATE TABLE scenarios(
+ id TEXT PRIMARY KEY, revision INTEGER NOT NULL, definition TEXT NOT NULL, bindings TEXT NOT NULL,
+ trusted TEXT NOT NULL DEFAULT '', favourite INTEGER NOT NULL DEFAULT 0,
+ enabled INTEGER NOT NULL DEFAULT 1, hotkey TEXT NOT NULL DEFAULT '');
+CREATE UNIQUE INDEX scenario_key ON scenarios(hotkey) WHERE enabled=1 AND hotkey<>'';
+CREATE TABLE runs(
+ id TEXT PRIMARY KEY, started REAL NOT NULL, state TEXT NOT NULL, duration_ms INTEGER);
+CREATE TABLE step_results(
+ run_id TEXT NOT NULL REFERENCES runs ON DELETE CASCADE, position INTEGER NOT NULL,
+ op TEXT NOT NULL, started REAL NOT NULL, state TEXT NOT NULL,
+ duration_ms INTEGER NOT NULL DEFAULT 0, code TEXT NOT NULL DEFAULT '',
+ PRIMARY KEY(run_id,position));
+CREATE INDEX runs_time ON runs(started);
+CREATE TABLE timers(
+ id TEXT PRIMARY KEY, kind TEXT NOT NULL, label TEXT NOT NULL, due REAL NOT NULL,
+ app_id TEXT REFERENCES apps ON DELETE SET NULL, app_stamp TEXT NOT NULL);
+CREATE INDEX timers_time ON timers(due);
+CREATE TABLE schedules(
+ scenario_id TEXT PRIMARY KEY REFERENCES scenarios ON DELETE CASCADE,
+ due REAL NOT NULL, daily INTEGER NOT NULL, enabled INTEGER NOT NULL, revision INTEGER NOT NULL);
+CREATE TABLE sites(id TEXT PRIMARY KEY, name TEXT NOT NULL, url TEXT NOT NULL);
+CREATE TABLE playlists(id TEXT PRIMARY KEY, provider TEXT NOT NULL, account TEXT NOT NULL,
+ item TEXT NOT NULL, label TEXT NOT NULL, UNIQUE(provider,account,item));
+CREATE TABLE opened(
+ root_id TEXT NOT NULL REFERENCES roots ON DELETE CASCADE, identity TEXT NOT NULL,
+ last_opened REAL NOT NULL, PRIMARY KEY(root_id,identity));
+CREATE TRIGGER root_changed AFTER UPDATE OF revision ON roots BEGIN
+ UPDATE scenarios SET trusted='' WHERE trusted<>'';
+ DELETE FROM opened WHERE root_id=NEW.id AND (NEW.can_open=0 OR NEW.can_search=0);
+END;
+CREATE TRIGGER root_removed AFTER DELETE ON roots BEGIN
+ UPDATE scenarios SET trusted='' WHERE trusted<>'';
+ DELETE FROM settings WHERE key='development.'||OLD.id;
+END;
+CREATE TRIGGER app_changed AFTER UPDATE ON apps BEGIN
+ UPDATE scenarios SET trusted='' WHERE trusted<>'' AND
+ (OLD.identity<>NEW.identity OR OLD.approved<>NEW.approved OR OLD.mtime_ns<>NEW.mtime_ns);
+END;
+CREATE TRIGGER app_removed AFTER DELETE ON apps BEGIN
+ UPDATE scenarios SET trusted='' WHERE trusted<>'';
+END;
+CREATE TRIGGER project_saved AFTER INSERT ON projects BEGIN
+ UPDATE scenarios SET trusted='' WHERE trusted<>'' AND instr(bindings,NEW.id)>0;
+END;
+CREATE TRIGGER project_removed AFTER DELETE ON projects BEGIN
+ UPDATE scenarios SET trusted='' WHERE trusted<>'' AND instr(bindings,OLD.id)>0;
+END;
+CREATE TRIGGER site_removed AFTER DELETE ON sites BEGIN
+ UPDATE scenarios SET trusted='' WHERE trusted<>'' AND instr(bindings,OLD.id)>0;
+END;
+PRAGMA user_version=2;
+COMMIT;
+"""
+
 
 @dataclass(frozen=True, slots=True)
 class IndexState:
@@ -139,7 +195,10 @@ class Store:
         version = self.db.execute("PRAGMA user_version").fetchone()[0]
         if version == 0:
             self.db.executescript(_SCHEMA)
-        elif version != 1:
+            version = 1
+        if version == 1:
+            self.db.executescript(_MIGRATE_V2)
+        elif version != 2:
             raise ByteError("schema", "Для этой базы нужна более новая версия Байта.")
 
     @property
@@ -174,6 +233,48 @@ class Store:
     def put(self, key: str, value: str) -> None:
         with self.write() as db:
             db.execute("INSERT OR REPLACE INTO settings VALUES(?, ?)", (key, value))
+
+    def development(self, key: str) -> bool:
+        return self.get("development." + key) == "1"
+
+    def set_development(self, key: str, value: bool) -> None:
+        with self.write() as db:
+            root = self.root(key)
+            if self.development(key) != value:
+                db.execute(
+                    "INSERT OR REPLACE INTO settings VALUES(?,?)",
+                    ("development." + key, str(int(value))),
+                )
+                db.execute("UPDATE roots SET revision=revision+1 WHERE id=?", (root.id,))
+
+    def record_open(self, ref: FileRef) -> None:
+        if not ref.is_dir and self.get("history") == "1":
+            with self.write() as db:
+                if self.root(ref.root_id).rights.search:
+                    db.execute(
+                        "INSERT OR REPLACE INTO opened VALUES(?,?,?)",
+                        (ref.root_id, ref.identity.encode(), time.time()),
+                    )
+
+    def clear_history(self) -> None:
+        with self.write() as db:
+            db.execute("DELETE FROM opened")
+            db.execute("DELETE FROM runs WHERE state<>'running'")
+
+    def reset(self) -> None:
+        """Only Byte metadata. Nothing under a user-selected root is touched."""
+        with self.write() as db:
+            for table in (
+                "scenarios",
+                "runs",
+                "timers",
+                "roots",
+                "apps",
+                "sites",
+                "playlists",
+                "settings",
+            ):
+                db.execute("DELETE FROM " + table)
 
     def roots(self) -> list[Root]:
         return [root_from(row) for row in self.db.execute("SELECT * FROM roots ORDER BY rowid")]

@@ -7,6 +7,7 @@ from datetime import datetime
 from pathlib import Path
 
 from byte.core.context import Context
+from byte.core.documents import FORMATS, templates
 from byte.core.types import (
     ActionPlan,
     App,
@@ -173,7 +174,7 @@ class Planner:
                 fmt = ".txt"
                 template = Template.EMPTY
             name = re.sub(
-                r"^(?:папку|каталог|заметку|(?:пустой )?текстовый файл|файл|txt)\b",
+                r"^(?:папку|каталог|заметку|документ|(?:пустой )?текстовый файл|файл|txt)\b",
                 "",
                 text,
                 flags=re.I,
@@ -185,10 +186,14 @@ class Planner:
                 )
             if not directory and not Path(name).suffix and not name.endswith("."):
                 name += fmt
-        if not directory and Path(name).suffix.casefold() not in {".md", ".txt"}:
-            return Suggestions(
-                message="Здесь можно создать папку, MD или TXT. Уточните формат.", action="note"
-            )
+        suffix = Path(name).suffix.casefold()
+        if not directory:
+            if suffix not in FORMATS:
+                return Suggestions(
+                    message="Этот формат не поддерживается. Уточните формат.", action="note"
+                )
+            if template not in templates(suffix):
+                template = Template.STARTER if suffix in SOURCES else templates(suffix)[0]
         writable = [r for r in self.store.roots() if r.rights.create]
         if project:
             projects = _pick_projects(
@@ -239,7 +244,7 @@ class Planner:
             return Suggestions(
                 message="Добавьте папку и включите право «Искать».", action="roots", listing=True
             )
-        query = parse_query(text, roots)
+        query = parse_query(text, roots, history=self.store.get("history") == "1")
         hits = search(self.store, query, cancelled=cancelled)
         states = [
             s
@@ -290,6 +295,14 @@ class Planner:
         incomplete = scanning or any(s.state == "stale" for s in states)
         choose = find or incomplete or not (strict_latest if query.latest else unique_exact)
         label = "По дате изменения" if query.latest else "Поиск по именам"
+        if query.history:
+            label = "По истории открытий"
+            choose = (
+                find
+                or incomplete
+                or hits[0].fuzzy
+                or (len(hits) > 1 and hits[0].opened == hits[1].opened)
+            )
         if hits[0].fuzzy:
             label = "Похожие имена"
         return Suggestions(choices, label, choose=choose, listing=True)

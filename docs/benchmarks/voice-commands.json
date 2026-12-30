@@ -1,0 +1,42 @@
+{
+  "input": "eSpeak NG · espeakng_loader 0.2.4 · ru · 145 wpm",
+  "model": "vosk-model-small-ru-0.22",
+  "sampleRate": 22050,
+  "phrases": [
+    {
+      "expected": "Открой папку Учёба",
+      "recognized": "открой папку учёба",
+      "recognized_windows_wine": "открой папке учёба"
+    },
+    {
+      "expected": "Поставь таймер на пятнадцать минут",
+      "recognized": "поставь таймер на пятнадцать минут",
+      "recognized_windows_wine": "поставь таймер на пятьдесят минут"
+    },
+    {
+      "expected": "Пауза",
+      "recognized": "пауза",
+      "recognized_windows_wine": "пауза"
+    },
+    {
+      "expected": "Что играет",
+      "recognized": "что играет",
+      "recognized_windows_wine": "что играет"
+    },
+    {
+      "expected": "Не запускай браузер",
+      "recognized": "не запускай браузер",
+      "recognized_windows_wine": "не запускай браузер"
+    },
+    {
+      "expected": "Открой редактор",
+      "recognized": "открой редактор",
+      "recognized_windows_wine": "открой редактор"
+    },
+    {
+      "expected": "Продолжи музыку",
+      "recognized": "продолжи музыку",
+      "recognized_windows_wine": "продолжи музыку"
+    }
+  ]
+}

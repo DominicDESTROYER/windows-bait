@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "study",
+  "name": "Учёба",
+  "phrases": [
+    "учёба",
+    "подготовь всё для лабы"
+  ],
+  "parameters": [
+    {
+      "id": "subject",
+      "kind": "folder",
+      "label": "Папка предмета"
+    }
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "on_error": "stop",
+      "op": "folder.open",
+      "folder": "param.subject"
+    },
+    {
+      "id": "s2",
+      "on_error": "stop",
+      "op": "note.create",
+      "folder": "param.subject",
+      "name": "Конспект {today}.md",
+      "template": "note",
+      "open_after": false,
+      "separator": ","
+    },
+    {
+      "id": "s3",
+      "on_error": "continue",
+      "op": "document.open",
+      "file": "result.s2"
+    },
+    {
+      "id": "s4",
+      "on_error": "stop",
+      "op": "timer.start",
+      "minutes": 25,
+      "label": "Учёба"
+    }
+  ]
+}

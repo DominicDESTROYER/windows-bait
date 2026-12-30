@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from byte.core.documents import FORMATS, templates
 from byte.core.types import ActionPlan, ByteError, Creation, Op, Project, Rights, Root, Template
 from byte.search.text import alias_key
 from byte.storage.database import Store
@@ -99,7 +100,10 @@ class RootForm(Form):
         panel, layout = group(5)
         self.search = QCheckBox("Искать по именам и датам")
         self.open = QCheckBox("Открывать в Windows")
-        self.create = QCheckBox("Создавать папки и заметки")
+        self.create = QCheckBox("Создавать папки и документы")
+        self.dev = QCheckBox("Папка разработки · разрешить создание C, C++, H и Python")
+        self.dev.setChecked(bool(existing and store.development(existing.id)))
+        self.create.toggled.connect(self.dev.setEnabled)
         self.default = QCheckBox("Сохранять сюда заметки по умолчанию")
         self.create.toggled.connect(self.default.setEnabled)
         rights = existing.rights if existing else Rights()
@@ -107,8 +111,9 @@ class RootForm(Form):
         self.open.setChecked(rights.open)
         self.create.setChecked(rights.create)
         self.default.setEnabled(rights.create)
+        self.dev.setEnabled(rights.create)
         self.default.setChecked(bool(existing and existing.id == store.get("notes")))
-        for check in (self.search, self.open, self.create, self.default):
+        for check in (self.search, self.open, self.create, self.default, self.dev):
             layout.addWidget(check)
         self.body.addWidget(panel)
         self.patterns = QLineEdit(", ".join(existing.excludes) if existing else "")
@@ -135,6 +140,7 @@ class RootForm(Form):
             self.store.put("notes", root.id)
         elif self.store.get("notes") == root.id:
             self.store.put("notes", "")
+        self.store.set_development(root.id, self.dev.isChecked() and rights.create)
         self.saved_id = root.id
 
 
@@ -258,7 +264,7 @@ class CreateForm(Form):
         plan: ActionPlan | None = None,
     ):
         super().__init__(
-            parent, store, "Новая папка" if directory else "Новая заметка", "Предпросмотр"
+            parent, store, "Новая папка" if directory else "Новый документ", "Предпросмотр"
         )
         self.directory = directory
         self.plan: ActionPlan | None = None
@@ -287,12 +293,30 @@ class CreateForm(Form):
         self.body.addLayout(path_row)
         self.open = QCheckBox("Открыть после создания")
         self.format = Dropdown()
-        self.format.addItems(["Markdown (.md)", "Текст (.txt)"])
+        for suffix, description in FORMATS.items():
+            self.format.addItem(f"{description} ({suffix})", suffix)
         self.format.setCurrentIndex(
-            1 if creation and creation.name.casefold().endswith(".txt") else 0
+            max(
+                0,
+                self.format.findData(Path(creation.name).suffix.casefold() if creation else ".md"),
+            )
+        )
+        self.separator = Dropdown()
+        self.separator.addItem("Разделитель CSV · запятая", ",")
+        self.separator.addItem("Разделитель CSV · точка с запятой", ";")
+        self.separator.setCurrentIndex(int(bool(creation and creation.separator == ";")))
+        self.structure = Dropdown()
+        for value, caption in (
+            ("empty", "Пустая папка"),
+            ("project", "Проект · src, tests, docs"),
+            ("study", "Учёба · Лекции, Практика, Материалы"),
+        ):
+            self.structure.addItem(caption, value)
+        self.structure.setCurrentIndex(
+            max(0, self.structure.findData(creation.layout if creation else "empty"))
         )
         self.template = Dropdown()
-        for option in Template:
+        for option in templates(self.format.currentData()):
             self.template.addItem(option.value)
         self.template.setCurrentText(creation.template.value if creation else Template.NOTE.value)
         self.text = QPlainTextEdit()
@@ -305,10 +329,14 @@ class CreateForm(Form):
             row.addWidget(self.format, 1)
             row.addWidget(self.template, 1)
             self.body.addLayout(row)
+            self.body.addWidget(self.separator)
             self.body.addWidget(self.text)
             self.template.currentTextChanged.connect(self._template)
             self._template(self.template.currentText())
             self.format.currentIndexChanged.connect(self._format)
+            self._format(self.format.currentIndex(), initial=True)
+        else:
+            self.field("Структура", self.structure)
         self.body.addWidget(self.open)
         self.where.currentIndexChanged.connect(self._location)
         self._location(self.where.currentIndex())
@@ -322,10 +350,25 @@ class CreateForm(Form):
         self.text.setVisible(text == Template.TEXT.value)
         self.adjustSize()
 
-    def _format(self, index: int):
+    def _format(self, index: int, initial: bool = False):
         name = self.name.text()
-        if Path(name).suffix.casefold() in {".md", ".txt"}:
-            self.name.setText(Path(name).stem + (".txt" if index else ".md"))
+        suffix = self.format.itemData(index)
+        if not initial and Path(name).suffix.casefold() in FORMATS:
+            self.name.setText(Path(name).stem + suffix)
+        old = self.template.currentText()
+        self.template.clear()
+        for option in templates(suffix):
+            self.template.addItem(option.value)
+        self.template.setCurrentText(old)
+        self.separator.setVisible(suffix == ".csv")
+        self.text.setPlaceholderText(
+            "Разделяйте столбцы табуляцией, строки — переносом"
+            if suffix in (".csv", ".xlsx")
+            else "Вставьте корректный JSON"
+            if suffix == ".json"
+            else "Текст документа"
+        )
+        self._template(self.template.currentText())
 
     def _location(self, index: int):
         if index < 0:
@@ -354,7 +397,7 @@ class CreateForm(Form):
         name = self.name.text()
         check_name(name)
         if not self.directory:
-            suffix = ".txt" if self.format.currentIndex() else ".md"
+            suffix = self.format.currentData()
             if Path(name).suffix and Path(name).suffix.casefold() != suffix:
                 raise ByteError("format", "Расширение не совпадает с выбранным форматом.")
             if not Path(name).suffix:
@@ -364,5 +407,12 @@ class CreateForm(Form):
         self.plan = ActionPlan(
             Op.FOLDER if self.directory else Op.NOTE,
             parent,
-            creation=Creation(name, template, text, self.open.isChecked()),
+            creation=Creation(
+                name,
+                template,
+                text,
+                self.open.isChecked(),
+                self.separator.currentData(),
+                self.structure.currentData(),
+            ),
         )

@@ -23,6 +23,7 @@ class Query:
     latest: bool = False
     since: int = 0
     before: int = 0
+    history: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,6 +32,7 @@ class Hit:
     path: Path
     exact: bool
     fuzzy: bool = False
+    opened: float = 0
 
 
 def name_forms(name: str) -> set[str]:
@@ -71,10 +73,16 @@ def _ns(day: date) -> int:
 
 
 def parse_query(
-    text: str, roots: list[Root], *, today: date | None = None, is_dir: bool | None = None
+    text: str,
+    roots: list[Root],
+    *,
+    today: date | None = None,
+    is_dir: bool | None = None,
+    history: bool = False,
 ) -> Query:
     text = norm(text).strip('«»"“”')
-    if re.search(r"\b(?:открыт\w*|открыва\w*)\s+(?:через\s+)?байт", text):
+    text, opening = re.subn(r"\b(?:открыт\w*|открыва\w*)\s+(?:через\s+)?байт\w*\b", " ", text)
+    if opening and not history:
         raise ByteError("history", "История открытий отключена. Доступен поиск по дате изменения.")
     today = today or date.today()
     monday = today - timedelta(days=today.weekday())
@@ -145,7 +153,15 @@ def parse_query(
     if len(tokens) > 16:
         raise ByteError("query", "Сократите запрос до 16 слов.")
     return Query(
-        text, tuple(_group(w) for w in tokens), root_ids, ext, is_dir, bool(latest), since, before
+        text,
+        tuple(_group(w) for w in tokens),
+        root_ids,
+        ext,
+        is_dir,
+        bool(latest or opening),
+        since,
+        before,
+        bool(opening),
     )
 
 
@@ -165,10 +181,21 @@ def search(
         where.append("f.is_dir=?")
         params.append(query.is_dir)
     if query.since:
-        where.append("f.mtime_ns>=? AND f.mtime_ns<?")
+        where.append(
+            "o.last_opened*1000000000>=? AND o.last_opened*1000000000<?"
+            if query.history
+            else "f.mtime_ns>=? AND f.mtime_ns<?"
+        )
         params.extend((query.since, query.before))
-    base = " FROM files f JOIN roots r ON f.root_id=r.id WHERE " + " AND ".join(where)
+    base = " FROM files f JOIN roots r ON f.root_id=r.id "
+    if query.history:
+        if store.get("history") != "1":
+            raise ByteError("history", "История открытий отключена.")
+        base += "JOIN opened o ON o.root_id=f.root_id AND o.identity=f.identity "
+    base += "WHERE " + " AND ".join(where)
     fields = "f.root_id,f.relative,f.identity,f.is_dir,f.mtime_ns,f.size,r.path,r.revision"
+    if query.history:
+        fields += ",o.last_opened"
 
     def contains(column: str) -> str:
         return (
@@ -181,6 +208,8 @@ def search(
 
     tokens = [word for group in query.groups for word in group]
     order = ("f.mtime_ns DESC," if query.latest else "") + "rank DESC,r.path,f.relative"
+    if query.history:
+        order = "o.last_opened DESC,rank DESC,r.path,f.relative"
     ranking = (
         "CASE WHEN f.normalized=? OR f.stem=? THEN 4 WHEN "
         + contains("terms")
@@ -194,7 +223,12 @@ def search(
         rows = db.execute(sql, args).fetchall()
         if rows:
             return [
-                Hit(file_from(row), Path(row["path"]) / row["relative"], row["rank"] == 4)
+                Hit(
+                    file_from(row),
+                    Path(row["path"]) / row["relative"],
+                    row["rank"] == 4,
+                    opened=row["last_opened"] if query.history else 0,
+                )
                 for row in rows
             ]
         if not query.groups or len(query.text) < 4 or cancelled():

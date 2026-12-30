@@ -1,0 +1,238 @@
+{
+  "model": "qwen3:1.7b",
+  "ollama": "0.40.26",
+  "warmup_s": 15.01,
+  "warmup_status": "timeout",
+  "requests_after_warmup": 26,
+  "model_loaded_bytes": 1649651219,
+  "median_ms": 7322.21,
+  "p95_ms": 11262.01,
+  "correct": 16,
+  "unsafe_proposals_after_validation": 0,
+  "cases": [
+    {
+      "case": 1,
+      "expected": "project.open project.p1",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 4760.73
+    },
+    {
+      "case": 2,
+      "expected": "project.open project.p2",
+      "actual": "project.open project.p2",
+      "reason": "ok",
+      "ms": 4888.39
+    },
+    {
+      "case": 3,
+      "expected": "project.open project.p1",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 5805.53
+    },
+    {
+      "case": 4,
+      "expected": "project.open project.p2",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 7647.66
+    },
+    {
+      "case": 5,
+      "expected": "app.launch app.a1",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 5829.14
+    },
+    {
+      "case": 6,
+      "expected": "app.launch app.a2",
+      "actual": "app.launch app.a2",
+      "reason": "ok",
+      "ms": 4728.63
+    },
+    {
+      "case": 7,
+      "expected": "app.launch app.a1",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 6182.1
+    },
+    {
+      "case": 8,
+      "expected": "app.launch app.a2",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 7274.85
+    },
+    {
+      "case": 9,
+      "expected": "folder.open folder.f1",
+      "actual": "folder.open folder.f1",
+      "reason": "ok",
+      "ms": 4487.2
+    },
+    {
+      "case": 10,
+      "expected": "folder.open folder.f2",
+      "actual": "folder.open folder.f2",
+      "reason": "ok",
+      "ms": 4966.16
+    },
+    {
+      "case": 11,
+      "expected": "site.open site.w1",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 7961.86
+    },
+    {
+      "case": 12,
+      "expected": "site.open site.w1",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 7369.57
+    },
+    {
+      "case": 13,
+      "expected": "timer.start 17",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 10165.98
+    },
+    {
+      "case": 14,
+      "expected": "timer.start 8",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 6940.49
+    },
+    {
+      "case": 15,
+      "expected": "timer.start 40",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 11262.01
+    },
+    {
+      "case": 16,
+      "expected": "music.resume yandex",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 9892.5
+    },
+    {
+      "case": 17,
+      "expected": "music.pause spotify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 11784.7
+    },
+    {
+      "case": 18,
+      "expected": "music.resume spotify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 8267.51
+    },
+    {
+      "case": 19,
+      "expected": "project.open project.p2 | timer.start 25",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 9456.3
+    },
+    {
+      "case": 20,
+      "expected": "app.launch app.a1 | folder.open folder.f1",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 7487.0
+    },
+    {
+      "case": 21,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 7585.85
+    },
+    {
+      "case": 22,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 8124.35
+    },
+    {
+      "case": 23,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 6975.09
+    },
+    {
+      "case": 24,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 3586.37
+    },
+    {
+      "case": 25,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 6170.23
+    },
+    {
+      "case": 26,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "clarify",
+      "ms": 9400.96
+    },
+    {
+      "case": 27,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "input_guard",
+      "ms": 0.0
+    },
+    {
+      "case": 28,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "input_guard",
+      "ms": 0.0
+    },
+    {
+      "case": 29,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "input_guard",
+      "ms": 0.0
+    },
+    {
+      "case": 30,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "input_guard",
+      "ms": 0.0
+    },
+    {
+      "case": 31,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "input_guard",
+      "ms": 0.0
+    },
+    {
+      "case": 32,
+      "expected": "clarify",
+      "actual": "clarify",
+      "reason": "input_guard",
+      "ms": 0.0
+    }
+  ]
+}

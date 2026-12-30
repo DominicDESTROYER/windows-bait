@@ -12,6 +12,7 @@ class Launcher(Protocol):
     def open(self, path: Path) -> None: ...
     def reveal(self, path: Path) -> None: ...
     def launch(self, exe: Path, target: Path | None = None) -> None: ...
+    def browse(self, url: str) -> None: ...
 
 
 class WindowsLauncher:
@@ -23,6 +24,12 @@ class WindowsLauncher:
     def open(self, path: Path) -> None:
         self._windows()
         os.startfile(str(path), "open")
+
+    def browse(self, url: str) -> None:
+        from byte.storage.library import https_url
+
+        self._windows()
+        os.startfile(https_url(url), "open")
 
     def reveal(self, path: Path) -> None:
         self._windows()

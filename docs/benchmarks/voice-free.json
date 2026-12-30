@@ -1,0 +1,35 @@
+{
+  "input": "eSpeak NG · espeakng_loader 0.2.4 · ru · 145 wpm",
+  "model": "vosk-model-small-ru-0.22",
+  "sampleRate": 22050,
+  "phrases": [
+    {
+      "expected": "Открой папку Учёба",
+      "recognized": "открой"
+    },
+    {
+      "expected": "Поставь таймер на пятнадцать минут",
+      "recognized": "послав так для котят с от беду"
+    },
+    {
+      "expected": "Пауза",
+      "recognized": "пауза"
+    },
+    {
+      "expected": "Что играет",
+      "recognized": ""
+    },
+    {
+      "expected": "Не запускай браузер",
+      "recognized": "при запускай"
+    },
+    {
+      "expected": "Открой редактор",
+      "recognized": "он и доктор"
+    },
+    {
+      "expected": "Продолжи музыку",
+      "recognized": "подлоге музыки"
+    }
+  ]
+}

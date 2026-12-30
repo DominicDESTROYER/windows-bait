@@ -1,0 +1,18 @@
+{
+  "library": "3.3.1",
+  "sdk_methods": {
+    "session": true,
+    "pause": true,
+    "resume": true,
+    "next_track": true,
+    "previous_track": true,
+    "set_volume": true,
+    "start": true,
+    "play_queue": true
+  },
+  "account_checked": false,
+  "device_control_checked": false,
+  "device_code": "received",
+  "confirmation_host": "ya.ru",
+  "elapsed_ms": 1631
+}

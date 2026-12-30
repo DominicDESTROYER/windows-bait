@@ -24,6 +24,9 @@ class Recorder:
     def reveal(self, path: Path):
         self.calls.append(("reveal", path))
 
+    def browse(self, url: str):
+        self.calls.append(("browse", url))
+
     def launch(self, exe: Path, target: Path | None = None):
         self.calls.append(("launch", exe, target))
 

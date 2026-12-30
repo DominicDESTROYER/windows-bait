@@ -106,6 +106,16 @@ class Op(StrEnum):
     PROJECT = "project.open"
     NOTE = "note.create"
     FOLDER = "folder.create"
+    TIMER = "timer.start"
+    REMINDER = "reminder.add"
+    SITE = "site.open"
+    STATE = "music.state"
+    PAUSE = "music.pause"
+    RESUME = "music.resume"
+    NEXT = "music.next"
+    PREVIOUS = "music.previous"
+    VOLUME = "music.volume"
+    PLAY = "music.play_context"
 
 
 class Template(StrEnum):
@@ -113,6 +123,8 @@ class Template(StrEnum):
     TASKS = "Список задач"
     EMPTY = "Пустой файл"
     TEXT = "Свой текст"
+    STARTER = "Заготовка кода"
+    TABLE = "Таблица"
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,6 +133,23 @@ class Creation:
     template: Template = Template.NOTE
     text: str = ""
     open_after: bool = False
+    separator: str = ","
+    layout: str = "empty"
+
+
+@dataclass(frozen=True, slots=True)
+class Service:
+    """Local reference or device snapshot. Never a URL, shell argument or secret."""
+
+    key: str = ""
+    label: str = ""
+    value: int = 0
+    due: float = 0.0
+    provider: str = ""
+    device: str = ""
+    account: str = ""
+    open_link: bool = False
+    stamp: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,6 +161,7 @@ class ActionPlan:
     app: App | None = None
     project: Project | None = None
     creation: Creation | None = None
+    service: Service | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -142,6 +172,7 @@ class Preview:
     content: bytes
     conflict: FileRef | None = None
     alternative: str = ""
+    sample: str = ""
 
 
 @dataclass(frozen=True, slots=True)

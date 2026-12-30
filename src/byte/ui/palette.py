@@ -22,14 +22,14 @@ from PySide6.QtWidgets import (
 
 from byte.ai.rules import Choice, Planner, Suggestions
 from byte.core.context import Conversation
-from byte.core.executor import CREATION, Executor
+from byte.core.executor import CREATION, Executor, source_editor
 from byte.core.types import ActionPlan, ByteError, Op, Preview, Result, Template
 from byte.storage.database import Store
 from byte.ui.forms import CreateForm, path_box
 from byte.ui.jobs import Jobs
 from byte.ui.theme import GREEN, VIOLET, graphic
 from byte.ui.widgets import OptionRow, brand, button, clear_layout, horizontal, label, tool
-from byte.windows.filesystem import path_for
+from byte.windows.filesystem import SOURCES, path_for
 
 
 def describe(plan: ActionPlan) -> tuple[str, str]:
@@ -591,6 +591,7 @@ class Palette(QWidget):
         c = plan.creation
         assert c
         folder = plan.op == Op.FOLDER
+        info = f"{c.template.value}   ·   {preview.path.suffix[1:].upper()}   ·   {len(preview.content)} байт"
         self._section("Предпросмотр", "Запись только после подтверждения")
         self._message(
             "warning" if preview.conflict else "folder-add" if folder else "note-add",
@@ -598,29 +599,27 @@ class Palette(QWidget):
             if preview.conflict
             else "Создать папку"
             if folder
-            else "Создать заметку",
+            else "Создать документ",
             "Существующий объект останется без изменений."
             if preview.conflict
             else "После создания Байт откроет результат."
             if c.open_after
-            else "Будет создана одна папка."
+            else "Структура новой папки показана ниже."
             if folder
-            else f"{c.template.value}   ·   UTF-8   ·   {len(preview.content)} байт",
+            else info,
         )
         self.body.addWidget(path_box(str(preview.path)))
-        if not folder:
+        if folder:
+            self.body.addWidget(label(preview.sample, "muted", wrap=True))
+        else:
             self.body.addSpacing(6)
             if c.open_after or preview.conflict:
-                self.body.addWidget(
-                    label(
-                        f"{c.template.value}   ·   UTF-8   ·   {len(preview.content)} байт", "muted"
-                    )
-                )
-            if c.template != Template.EMPTY:
+                self.body.addWidget(label(info, "muted"))
+            if preview.sample:
                 content = QPlainTextEdit()
                 content.setAccessibleName("Содержимое нового файла")
                 content.setReadOnly(True)
-                content.setPlainText(preview.content.decode("utf-8"))
+                content.setPlainText(preview.sample)
                 content.document().setDocumentMargin(0)
                 content.setFixedHeight(166)
                 self.body.addWidget(content)
@@ -651,7 +650,14 @@ class Palette(QWidget):
 
     def open_existing(self, preview: Preview):
         self.executor.cancel()
-        self.perform(ActionPlan(Op.OPEN, preview.conflict))
+        app = (
+            source_editor(self.store)
+            if preview.conflict
+            and not preview.conflict.is_dir
+            and preview.path.suffix.casefold() in SOURCES
+            else None
+        )
+        self.perform(ActionPlan(Op.OPEN, preview.conflict, app))
 
     def show_result(self, result: Result, plan: ActionPlan):
         self._previous_text = ""
@@ -714,13 +720,26 @@ class Palette(QWidget):
             else:
                 self.primary = self.retry_query
             caption = "Обновить результаты"
-        elif error.code in {"name", "format", "conflict"} and plan and plan.op in CREATION:
+        elif error.code == "module" and plan and plan.creation:
+            c = replace(
+                plan.creation,
+                name=Path(plan.creation.name).stem + ".md",
+                template=Template.NOTE,
+                text="",
+            )
+            self.primary = lambda: self.compose(False, replace(plan, creation=c))
+            caption = "Выбрать Markdown"
+        elif (
+            error.code in {"name", "format", "conflict", "content", "json", "template", "table"}
+            and plan
+            and plan.op in CREATION
+        ):
             self.primary = lambda: self.compose(plan.op == Op.FOLDER, plan)
             caption = "Изменить"
         elif error.code in {"approval", "app", "app_changed", "editor", "unsafe_app"}:
             self.primary = lambda: self.settings_requested.emit("apps")
             caption = "Программы"
-        elif error.code in {"denied", "access", "link"}:
+        elif error.code in {"denied", "access", "link", "development"}:
             self.primary = lambda: self.settings_requested.emit("roots")
             caption = "Права на папки"
         elif error.code == "format" and plan and plan.target:

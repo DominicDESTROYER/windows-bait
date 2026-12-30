@@ -1,4 +1,4 @@
-"""A new, deterministic stage-1 regression set. These are not model benchmarks."""
+"""Deterministic regression set for local rules, separate from model benchmarks."""
 
 import csv
 import os
@@ -78,6 +78,8 @@ def demo(tmp_path_factory):
         (base / "Проекты/Neural Tycoon").mkdir()
         study = store.add_root(base / "Учёба", Rights(True, True, True))
         projects = store.add_root(base / "Проекты", Rights(True, True, True))
+        store.set_development(projects.id, True)
+        projects = store.root(projects.id)
         store.put("notes", study.id)
         project = store.save_project(
             "Neural Tycoon", projects.id, projects.path / "Neural Tycoon", code.id

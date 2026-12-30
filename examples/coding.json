@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "coding",
+  "name": "Пора кодить",
+  "phrases": [
+    "пора кодить",
+    "режим разработки"
+  ],
+  "parameters": [],
+  "steps": [
+    {
+      "id": "s1",
+      "on_error": "stop",
+      "op": "project.open",
+      "project": "project.neural",
+      "app": "app.vscode"
+    },
+    {
+      "id": "s2",
+      "on_error": "continue",
+      "op": "folder.open",
+      "folder": "project.neural"
+    },
+    {
+      "id": "s3",
+      "on_error": "continue",
+      "op": "music.resume",
+      "provider": "yandex"
+    },
+    {
+      "id": "s4",
+      "on_error": "stop",
+      "op": "timer.start",
+      "minutes": 50,
+      "label": "Разработка"
+    }
+  ]
+}
