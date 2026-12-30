@@ -15,7 +15,7 @@ from msilib import add_data, schema, sequence
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
-VERSION = "0.1.0"
+VERSION = "1.0.0"
 
 
 def guid(name: str) -> str:
@@ -28,6 +28,31 @@ def build_msi(source: Path, destination: Path):
         str(destination), schema, product, guid("product/" + VERSION), VERSION, product
     )
     msi.add_tables(db, sequence)
+    # Find sibling releases before launch conditions. Remove an older per-user
+    # product inside the transaction, before registering the new components.
+    for table in ("InstallUISequence", "InstallExecuteSequence"):
+        db.OpenView(
+            f"UPDATE `{table}` SET `Sequence`=50 WHERE `Action`='FindRelatedProducts'"
+        ).Execute(None)
+    db.OpenView(
+        "UPDATE `InstallExecuteSequence` SET `Sequence`=1520 WHERE `Action`='RemoveExistingProducts'"
+    ).Execute(None)
+    add_data(
+        db,
+        "Upgrade",
+        [
+            (guid("upgrade"), "0.0.0", VERSION, None, 256, "ALL", "BYTE_PREVIOUS"),
+            (guid("upgrade"), VERSION, None, None, 2, None, "BYTE_NEWER"),
+        ],
+    )
+    add_data(
+        db,
+        "LaunchCondition",
+        [
+            ("Installed OR NOT BYTE_NEWER", "A newer version of Byte Assistant is installed."),
+            ("VersionNT64", "This package needs 64-bit Windows."),
+        ],
+    )
     summary = db.GetSummaryInformation(8)
     summary.SetProperty(msi.PID_TEMPLATE, "x64;1033")
     summary.SetProperty(msi.PID_PAGECOUNT, 500)
@@ -42,6 +67,7 @@ def build_msi(source: Path, destination: Path):
             ("INSTALLLEVEL", "1"),
             ("ARPPRODUCTICON", "ByteAssistant.ico"),
             ("ARPNOMODIFY", "1"),
+            ("SecureCustomProperties", "BYTE_PREVIOUS;BYTE_NEWER"),
         ],
     )
     add_data(

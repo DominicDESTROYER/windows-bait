@@ -25,7 +25,8 @@ try {
         $Zip = 'dist\ByteAssistant-win-x64.zip'
         $PackageArgs = @('scripts\msi.py', '--portable')
     } else {
-        Invoke-BytePython scripts\freeze.py
+        if ($Offline) { Invoke-BytePython scripts\freeze.py --offline }
+        else { Invoke-BytePython scripts\freeze.py }
         $Zip = 'dist\ByteAssistant-PyInstaller-x64.zip'
         $PackageArgs = @('scripts\msi.py')
     }

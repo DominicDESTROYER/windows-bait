@@ -3,6 +3,7 @@
 import argparse
 import json
 import math
+import os
 import platform
 import sqlite3
 import statistics
@@ -13,6 +14,50 @@ from time import perf_counter
 from byte.ai.rules import Planner
 from byte.search.indexer import scan
 from byte.storage.database import Store
+
+
+def memory_mib():
+    """Whole benchmark process only. The Ollama server is never part of this sample."""
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+
+        class Counters(ctypes.Structure):
+            _fields_ = [
+                ("cb", wintypes.DWORD),
+                ("PageFaultCount", wintypes.DWORD),
+                ("PeakWorkingSetSize", ctypes.c_size_t),
+                ("WorkingSetSize", ctypes.c_size_t),
+                ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                ("PagefileUsage", ctypes.c_size_t),
+                ("PeakPagefileUsage", ctypes.c_size_t),
+                ("PrivateUsage", ctypes.c_size_t),
+            ]
+
+        get_process = ctypes.WinDLL("kernel32").GetCurrentProcess
+        get_process.restype = wintypes.HANDLE
+        get_memory = ctypes.WinDLL("psapi").GetProcessMemoryInfo
+        get_memory.argtypes = (wintypes.HANDLE, ctypes.POINTER(Counters), wintypes.DWORD)
+        counters = Counters()
+        counters.cb = ctypes.sizeof(counters)
+        if get_memory(get_process(), ctypes.byref(counters), counters.cb):
+            return {
+                "working_set": round(counters.WorkingSetSize / 2**20, 2),
+                "peak_working_set": round(counters.PeakWorkingSetSize / 2**20, 2),
+            }
+        return {}
+    if Path("/proc/self/status").is_file():
+        status = Path("/proc/self/status").read_text().splitlines()
+        return {
+            key: round(int(line.split()[1]) / 1024, 2)
+            for line in status
+            for tag, key in (("VmRSS:", "working_set"), ("VmHWM:", "peak_working_set"))
+            if line.startswith(tag)
+        }
+    return {}
 
 
 def stats(measurements: list[float]) -> dict[str, float]:
@@ -31,15 +76,19 @@ def gui_benchmark(store, queries, runs):
     from PySide6.QtWidgets import QApplication
 
     from byte.core.executor import Executor
+    from byte.search.indexer import IndexService
     from byte.ui.jobs import Jobs
     from byte.ui.palette import Palette
+    from byte.ui.settings import Settings
     from byte.ui.theme import apply_theme
+    from byte.windows.hotkey import Hotkey
     from byte.windows.launcher import WindowsLauncher
 
     app = QApplication([])
     apply_theme(app)
     jobs = Jobs(store.close)
     palette = Palette(store, Executor(store, WindowsLauncher()), jobs, tray=False)
+    settings = Settings(store, IndexService(store), Hotkey(None), runner=palette.runner, jobs=jobs)
     timings = []
     for _ in range(runs + 1):
         palette.present()
@@ -75,13 +124,16 @@ def gui_benchmark(store, queries, runs):
         assert all(row.isVisible() for row in palette.rows)
         if i >= 0:
             live.append(elapsed)
+    memory = memory_mib()
     palette.hide()
     app.removeEventFilter(palette)
+    settings.music_page.shutdown()
     jobs.close()
     return {
         "qt": __version__,
         "platform_plugin": app.platformName(),
         "import_to_first_paint_ms": round(timings[0], 2),
+        "process_memory_mib": memory,
         "warm_show": stats(timings[1:]),
         "query_to_five_painted_rows": stats(live),
     }

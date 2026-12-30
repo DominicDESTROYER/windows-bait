@@ -4,11 +4,11 @@ import csv
 import io
 import json
 import os
-import sys
 import threading
 from datetime import date
 from pathlib import Path
 
+from byte.core.resources import resource
 from byte.core.spec import read_json
 from byte.core.types import ByteError, Creation, Template
 from byte.windows.filesystem import SOURCES
@@ -182,9 +182,7 @@ def _pdf(c: Creation, text: str) -> bytes:
     from reportlab.pdfgen.canvas import Canvas
 
     paths = [
-        Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[3]))
-        / "assets"
-        / "DejaVuSans.ttf",
+        resource("assets") / "DejaVuSans.ttf",
         Path(os.getenv("WINDIR", "C:/Windows")) / "Fonts" / "arial.ttf",
         Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
     ]

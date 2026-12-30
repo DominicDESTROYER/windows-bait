@@ -1,10 +1,11 @@
 """Push-to-talk only. PCM never leaves memory. Transcripts are returned for editing."""
 
 import json
-import sys
+import os
 import threading
 from pathlib import Path
 
+from byte.core.resources import resource
 from byte.core.types import ByteError
 
 MODEL_NAME = "vosk-model-small-ru-0.22"
@@ -49,12 +50,18 @@ COMMANDS = (
 
 
 def model_path():
-    root = (
-        Path(sys._MEIPASS)
-        if hasattr(sys, "_MEIPASS")
-        else Path(__file__).resolve().parents[3] / "build"
-    )
-    return root / "models" / MODEL_NAME
+    return resource("models") / MODEL_NAME
+
+
+def _native_path(path: Path):
+    if os.name == "nt" and not str(path).isascii():
+        try:
+            relative = path.relative_to(Path.cwd())
+            if str(relative).isascii():
+                return str(relative)
+        except ValueError:
+            pass
+    return str(path)
 
 
 class Transcriber:
@@ -85,7 +92,7 @@ class Transcriber:
                     return ""
                 if self._model is None:
                     vosk.SetLogLevel(-1)
-                    self._model = vosk.Model(str(self.path))
+                    self._model = vosk.Model(_native_path(self.path))
                 options = [json.dumps(COMMANDS, ensure_ascii=False)] if self.commands else []
                 recognizer = vosk.KaldiRecognizer(self._model, rate, *options)
                 chunks = []

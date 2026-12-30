@@ -3,20 +3,28 @@
 import os
 import sys
 import tempfile
+from datetime import date
 from pathlib import Path
 
 from PySide6.QtCore import QLibraryInfo, QLocale, QStandardPaths, QTranslator
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from byte import __version__
+from byte.core.documents import generate
 from byte.core.executor import Executor
-from byte.core.types import ByteError
+from byte.core.resources import packaged, prepare_runtime, resource
+from byte.core.templates import REST
+from byte.core.types import ByteError, Creation, Template
+from byte.search.indexer import IndexService
 from byte.storage.database import Store
+from byte.storage.library import Entry
 from byte.ui.jobs import Jobs
 from byte.ui.palette import Palette
 from byte.ui.runtime import Instance, Runtime
+from byte.ui.settings import Settings
 from byte.ui.theme import apply_theme
 from byte.windows.filesystem import user_error
+from byte.windows.hotkey import Hotkey
 from byte.windows.launcher import WindowsLauncher
 
 
@@ -31,13 +39,47 @@ def data_folder() -> Path:
     )
 
 
-def smoke_test(app: QApplication) -> int:
+def check_components():
+    """Offline packaging checks. No discovery, account lookup, network or audio input."""
     if os.name == "nt":
         import pythoncom
+        import win32cred
         import win32timezone
         from win32com.shell import shell
 
-        assert shell.CLSID_ShellLink and pythoncom.IID_IPersistFile and win32timezone.TimeZoneInfo
+        assert (
+            shell.CLSID_ShellLink
+            and pythoncom.IID_IPersistFile
+            and win32timezone.TimeZoneInfo
+            and win32cred.CredRead
+        )
+    if packaged() is None:
+        return
+    import certifi
+    import requests
+    import sounddevice
+    import yandex_music
+    from websockets.sync.client import connect
+    from yandex_music.ynison import YnisonClient
+
+    from byte.ai.voice import Transcriber
+    from byte.music.yandex import VERSION
+
+    assert sounddevice.RawInputStream and requests.Session and Path(certifi.where()).is_file()
+    assert yandex_music.__version__ == VERSION and YnisonClient and connect
+    assert (resource("assets") / "DejaVuSans.ttf").is_file()
+    for extension, signature in (("pdf", b"%PDF"), ("docx", b"PK"), ("xlsx", b"PK")):
+        document = Creation(
+            "Проверка." + extension, Template.TABLE if extension == "xlsx" else Template.NOTE
+        )
+        assert generate(document, date.today())[0].startswith(signature)
+    transcriber = Transcriber()
+    assert transcriber.available()
+    transcriber.decode(b"\0" * 16000, 16000)
+
+
+def smoke_test(app: QApplication) -> int:
+    check_components()
     with tempfile.TemporaryDirectory() as work:
         db = Store(Path(work) / "test.sqlite")
         jobs = Jobs(db.close)
@@ -45,6 +87,14 @@ def smoke_test(app: QApplication) -> int:
         palette.present()
         app.processEvents()
         ok = not palette.grab().isNull() and palette.width() <= 720 and not db.roots()
+        settings = Settings(db, IndexService(db), Hotkey(None), runner=palette.runner, jobs=jobs)
+        settings.show_page("scenarios")
+        app.processEvents()
+        checked = palette.runner.prepare(Entry(REST, {}), probe=False)
+        ok = ok and not settings.grab().isNull() and len(checked.steps) == 2
+        settings.hide()
+        settings.music_page.shutdown()
+        palette.runner.services.music.close()
         app.removeEventFilter(palette)
         palette.hide()
         jobs.close()
@@ -57,6 +107,7 @@ def smoke_test(app: QApplication) -> int:
 def main() -> int:
     # Plain text on the process command line is never a Byte command.
     check = sys.argv[1:] == ["--check"]
+    prepare_runtime()
     app = QApplication([sys.argv[0]])
     app.setApplicationName("ByteAssistant")
     app.setApplicationDisplayName("Байт")

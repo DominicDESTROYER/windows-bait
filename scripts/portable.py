@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import urllib.request
 import zipfile
@@ -13,6 +14,8 @@ from pathlib import Path
 
 import pefile
 from release_files import BUILD, PACKAGING, PORTABLE, ROOT, add_documents, archive, sha
+from voice_model import BASE as MODEL_DIR
+from voice_model import NAME, prepare
 
 EMBED = "python-3.12.10-embed-amd64.zip"
 PYTHON_HASH = "4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3"
@@ -33,6 +36,7 @@ QT_FILES = {
 WIN_FILES = {
     "win32/_win32sysloader.pyd",
     "win32/win32api.pyd",
+    "win32/win32cred.pyd",
     "win32/lib/pywintypes.py",
     "win32/lib/win32con.py",
     "win32/lib/win32timezone.py",
@@ -52,6 +56,7 @@ def inputs(offline: bool) -> tuple[Path, list[Path]]:
     embed = BUILD / EMBED
     wheel_dir = BUILD / "win-wheels"
     lock = PACKAGING / "win-wheels.txt"
+    sources = PACKAGING / "portable-sources.txt"
     if not offline:
         if not embed.exists():
             url = f"https://www.python.org/ftp/python/3.12.10/{EMBED}"
@@ -81,13 +86,66 @@ def inputs(offline: bool) -> tuple[Path, list[Path]]:
             ],
             check=True,
         )
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "pip",
+                "download",
+                "--no-deps",
+                "--no-binary=:all:",
+                "--dest",
+                str(wheel_dir),
+                "--require-hashes",
+                "-r",
+                str(sources),
+            ],
+            check=True,
+        )
     if sha(embed) != PYTHON_HASH:
         raise ValueError(f"Unexpected checksum: {EMBED}")
-    hashes = set(re.findall(r"sha256:([a-f0-9]{64})", lock.read_text(encoding="utf-8")))
-    wheels = {sha(p): p for p in wheel_dir.glob("*-win_amd64.whl")}
-    if len(hashes) != 3 or not hashes.issubset(wheels):
-        raise ValueError("Missing or modified Windows wheels")
-    return embed, [wheels[h] for h in sorted(hashes)]
+    pins = [
+        line
+        for p in (lock, sources)
+        for line in p.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    hashes = {line.partition("--hash=sha256:")[2] for line in pins}
+    files = {sha(p): p for p in wheel_dir.iterdir() if p.name.endswith((".whl", ".tar.gz"))}
+    wanted = {
+        re.sub(r"\[.*?\]", "", r.partition(";")[0]).replace("_", "-").casefold()
+        for r in (ROOT / "requirements.txt").read_text(encoding="utf-8").splitlines()
+        if "==" in r
+    }
+    if {r.split()[0].casefold() for r in pins} != wanted or len(hashes) != len(pins):
+        raise ValueError("Inconsistent runtime lock files")
+    if not hashes.issubset(files):
+        raise ValueError("Missing or modified Windows packages")
+    return embed, [files[h] for h in sorted(hashes)]
+
+
+def extract_python_sources(source, packages):
+    """Only these three hash-pinned pure Python dependencies have no published wheel."""
+    root = source.name.removesuffix(".tar.gz")
+    with tarfile.open(source, "r:gz") as archive:
+        for item in archive.getmembers():
+            path = item.name.removeprefix(root + "/")
+            if not item.isfile():
+                continue
+            if path in {
+                "srt.py",
+                "stringcase.py",
+                "betterproto/__init__.py",
+                "betterproto/casing.py",
+            }:
+                target = packages / path
+            elif path in {"LICENSE", "PKG-INFO"}:
+                target = packages / (root + ".egg-info") / path
+            else:
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with archive.extractfile(item) as src:
+                target.write_bytes(src.read())
 
 
 def compile_launcher(destination: Path):
@@ -128,12 +186,23 @@ def assemble(folder: Path, embed: Path, wheels: list[Path]):
         archive.extractall(runtime)
     packages = runtime / "Lib" / "site-packages"
     for wheel in wheels:
+        if wheel.name.endswith(".tar.gz"):
+            extract_python_sources(wheel, packages)
+            continue
+        compact = wheel.name.lower().startswith(("pyside6_essentials-", "pywin32-", "shiboken6-"))
         with zipfile.ZipFile(wheel) as archive:
             for name in archive.namelist():
-                if "/__pycache__/" in name or name.endswith((".pyc", ".pyo")):
+                if "/__pycache__/" in name or name.endswith((".pyc", ".pyo", ".dylib")):
                     continue
                 if (
-                    name in WIN_FILES
+                    name.startswith("_sounddevice_data/")
+                    and name.endswith(".dll")
+                    and not name.endswith("/libportaudio64bit.dll")
+                ):
+                    continue
+                if (
+                    not compact
+                    or name in WIN_FILES
                     or name in QT_FILES
                     or name.startswith(
                         (
@@ -166,6 +235,9 @@ def assemble(folder: Path, embed: Path, wheels: list[Path]):
         target = runtime / "app" / source.relative_to(src)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
+    (runtime / "assets").mkdir()
+    shutil.copyfile(ROOT / "assets" / "DejaVuSans.ttf", runtime / "assets" / "DejaVuSans.ttf")
+    shutil.copytree(MODEL_DIR / NAME, runtime / "models" / NAME)
     add_documents(folder)
 
 
@@ -181,6 +253,9 @@ def verify(folder: Path):
         "qtwidgets.pyd",
         "shiboken.pyd",
         "shell.pyd",
+        "win32cred.pyd",
+        "libvosk.dll",
+        "libportaudio64bit.dll",
     }
     if not expected.issubset(names):
         raise ValueError(f"Missing native dependencies: {expected - names}")
@@ -226,6 +301,7 @@ def main():
     )
     args = parser.parse_args()
     BUILD.mkdir(exist_ok=True)
+    prepare(MODEL_DIR / (NAME + ".zip") if args.offline else None)
     embed, wheels = inputs(args.offline)
     with tempfile.TemporaryDirectory(dir=BUILD) as work:
         folder = Path(work) / "ByteAssistant"

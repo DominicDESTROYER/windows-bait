@@ -19,15 +19,32 @@ def sha(path: Path) -> str:
         return hashlib.file_digest(file, "sha256").hexdigest()
 
 
+def extras():
+    for requirement in (ROOT / "requirements.txt").read_text(encoding="utf-8").splitlines():
+        if "==" not in requirement:
+            continue
+        name = requirement.partition("==")[0].partition("[")[0]
+        if name.casefold() not in {"pyside6-essentials", "shiboken6", "pywin32"}:
+            yield name
+
+
 def add_documents(folder: Path) -> None:
     shutil.copytree(PACKAGING / "legal", folder / "licenses")
-    for doc in ("README.md", "docs/WINDOWS.md", "docs/TESTS.md"):
+    shutil.copyfile(
+        ROOT / "assets" / "DejaVu-LICENSE.txt", folder / "licenses" / "DejaVu-LICENSE.txt"
+    )
+    for doc in ("README.md", "docs/WINDOWS.md", "docs/TESTS.md", "requirements.txt"):
         target = folder / doc
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / doc, target)
     for directory, pattern in (("screenshots", "*.png"), ("benchmarks", "*.json")):
         for item in (ROOT / "docs" / directory).glob(pattern):
             target = folder / "docs" / directory / item.name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(item, target)
+    for directory in ("examples", "schemas"):
+        for item in (ROOT / directory).glob("*.json"):
+            target = folder / directory / item.name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(item, target)
 
@@ -40,7 +57,7 @@ def archive(folder: Path, filename: str) -> Path:
         temp = Path(work) / filename
         with zipfile.ZipFile(temp, "w", zipfile.ZIP_DEFLATED, compresslevel=7) as package:
             for file in sorted(folder.rglob("*")):
-                if file.is_file():
+                if file.is_file() and file.name != "direct_url.json":
                     package.write(file, file.relative_to(folder.parent).as_posix())
         with zipfile.ZipFile(temp) as package:
             if corrupt := package.testzip():
