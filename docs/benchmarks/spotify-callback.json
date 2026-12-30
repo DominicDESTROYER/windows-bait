@@ -1,0 +1,17 @@
+{
+  "account_checked": false,
+  "remote_requests": 0,
+  "port": 43821,
+  "denial": "passed",
+  "success": "passed",
+  "private": "passed",
+  "cancel": "passed",
+  "timeout": "passed",
+  "wrong_state_ignored": true,
+  "pkce_s256": true,
+  "environments": [
+    "Linux CPython 3.12.14",
+    "Windows CPython 3.12.10 under Wine 11"
+  ],
+  "browser": "simulated HTTP client"
+}

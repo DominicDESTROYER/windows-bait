@@ -1,10 +1,13 @@
 """Spotify Authorization Code with PKCE and Web API remote control only."""
 
 import base64
+import contextlib
 import hashlib
 import hmac
+import os
 import re
 import secrets
+import socket
 import time
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -93,8 +96,10 @@ def wait_for_code(login: Login, browse, cancel, timeout=180):
     result = []
 
     class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
         def setup(self):
-            self.request.settimeout(1)
+            self.request.settimeout(0.75)
             super().setup()
 
         def log_message(self, *args):
@@ -119,13 +124,24 @@ def wait_for_code(login: Login, browse, cancel, timeout=180):
             self.send_header("Content-Length", str(len(page)))
             self.end_headers()
             self.wfile.write(page)
+            # Give the browser a chance to close first so that an immediate
+            # retry after a denial does not run into a busy loopback port.
+            if not self.close_connection:
+                self.wfile.flush()
+                with contextlib.suppress(TimeoutError, ConnectionError):
+                    self.connection.recv(1)
+                self.close_connection = True
 
     class Loopback(HTTPServer):
-        allow_reuse_address = False
+        # POSIX SO_REUSEADDR only allows rebinding a previous TIME_WAIT endpoint.
+        # Windows has different semantics. Explicitly prohibit a competing listener.
+        allow_reuse_address = os.name != "nt"
 
         def server_bind(self):
             from socketserver import TCPServer
 
+            if os.name == "nt":
+                self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
             TCPServer.server_bind(self)
 
         def handle_error(self, request, client_address):
