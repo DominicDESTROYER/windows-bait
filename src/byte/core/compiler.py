@@ -6,7 +6,7 @@ from pathlib import Path
 
 from byte.core.alarms import display_time, valid_date
 from byte.core.documents import LAYOUTS
-from byte.core.executor import CREATION, FUTURE, SERVICES, Executor, source_editor
+from byte.core.executor import CREATION, FUTURE, SERVICES, Executor
 from byte.core.services import Services, site_snapshot
 from byte.core.spec import SLOT, Step, references, safe_text
 from byte.core.types import (
@@ -23,6 +23,7 @@ from byte.core.types import (
 from byte.music.provider import MUSIC, NAMES, Item
 from byte.storage.library import Entry, resolve_ref
 from byte.windows import filesystem as fs
+from byte.windows.catalog import source_editor
 
 TITLES = {
     "project.open": "Открыть проект",
@@ -216,11 +217,12 @@ class Compiler:
         elif step.op in {"document.open", "document.reveal"}:
             kind, key = resolve(step.file)
             target = key if kind == "result" else resolve_ref(self.store, key, False)
-            app = (
-                source_editor(self.store)
-                if step.op == "document.open" and Path(target.name).suffix.casefold() in fs.SOURCES
-                else None
-            )
+            app = None
+            if step.op == "document.open":
+                if step.app:
+                    app = app_for(step.app)
+                elif Path(target.name).suffix.casefold() in fs.SOURCES:
+                    app = source_editor(self.store)
             plan = ActionPlan(Op(step.op), target, app)
         elif step.op == "timer.start":
             service = Service(label=fill(step.label, values), value=number(step.minutes))
@@ -315,6 +317,8 @@ class Compiler:
                         detail = f"{plan.app.name} · " + detail
                         if plan.target:
                             detail += f"\n{plan.app.path}"
+                    elif step.op == "document.open":
+                        detail = "Приложение Windows по умолчанию · " + detail
                     if step.op == "project.open":
                         self.outputs[step.id] = plan.target
                         if not plan.app:

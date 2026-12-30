@@ -90,6 +90,19 @@ def test_all_sections_and_companion(session, qtbot, store):
     assert session.palette.command.text() == "Открой редактор"
 
 
+def test_settings_cancel_pending_direct_request(session, qtbot):
+    p = session.palette
+    triggered = []
+    p.flow._job("Проверяю…", lambda _: True, triggered.append)
+    assert p.mode == "checking"
+    cancelled = p._cancel
+    session.open_settings("welcome")
+    assert cancelled.is_set()
+    assert p.mode == "home" and not p.isVisible()
+    qtbot.wait(80)
+    assert not triggered
+
+
 def test_lab_dialog_replaces_original_preview_and_runs_only_approved_version(
     session, qtbot, store, tmp_path, launcher
 ):

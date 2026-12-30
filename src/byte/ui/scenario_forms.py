@@ -415,6 +415,8 @@ class StepForm(QDialog):
                 self._check("open_after", "Открыть после создания")
         elif op.startswith("document."):
             self._ref("file", "file", "Файл")
+            if op == "document.open":
+                self._ref("app", "app", "VS Code для текста", optional=True)
         elif op == "site.open":
             self._ref("site", "site", "Сайт")
         elif op == "timer.start":

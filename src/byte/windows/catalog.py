@@ -241,6 +241,13 @@ def discover(store: Store, cancelled: Callable[[], bool] = lambda: False) -> int
     return count
 
 
+def source_editor(store: Store) -> App | None:
+    """Resolve the approved VS Code adapter without guessing among installations."""
+    apps = [a for a in store.apps() if a.approved and a.vscode]
+    selected = store.aliases().get("редактор")
+    return apps[0] if len(apps) == 1 else next((a for a in apps if a.id == selected), None)
+
+
 def match_apps(store: Store, phrase: str, *, partial: bool = False) -> tuple[list[App], str]:
     key = alias_key(phrase)
     aliases = store.aliases()

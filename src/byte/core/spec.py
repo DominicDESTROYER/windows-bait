@@ -102,7 +102,13 @@ class FolderStep(StepBase):
 
 
 class DocumentStep(StepBase):
-    op: Literal["document.open", "document.reveal"]
+    op: Literal["document.open"]
+    file: Reference
+    app: Reference | None = None
+
+
+class RevealStep(StepBase):
+    op: Literal["document.reveal"]
     file: Reference
 
 
@@ -171,6 +177,7 @@ Step = Annotated[
     | ProjectStep
     | FolderStep
     | DocumentStep
+    | RevealStep
     | CreateStep
     | MakeFolderStep
     | TimerStep

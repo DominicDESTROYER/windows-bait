@@ -22,7 +22,7 @@ from byte.core.types import (
 from byte.search.query import name_forms, parse_query, search
 from byte.search.text import alias_key, norm
 from byte.storage.database import Store
-from byte.windows.catalog import match_apps
+from byte.windows.catalog import match_apps, source_editor
 from byte.windows.filesystem import SOURCES, path_for
 
 
@@ -99,20 +99,12 @@ class Planner:
     def __init__(self, store: Store):
         self.store = store
 
-    def _code(self) -> App | None:
-        apps = self.store.apps()
-        default = self.store.aliases().get("редактор")
-        available = [a for a in apps if a.approved and a.vscode]
-        if len(available) == 1:
-            return available[0]
-        return next((a for a in available if a.id == default), None)
-
     def _file(self, ref: FileRef, source: str, op: Op = Op.OPEN) -> Choice:
         root = self.store.root(ref.root_id)
         path = path_for(root, ref.relative)
         app = None
         if not ref.is_dir and op == Op.OPEN and path.suffix.casefold() in SOURCES:
-            app = self._code()
+            app = source_editor(self.store)
         return Choice(
             ref.name or root.name,
             str(path),
@@ -127,7 +119,7 @@ class Planner:
         root = self.store.root(project.folder.root_id)
         app = self.store.app(project.app_id) if project.app_id else None
         if explicit_code and not app:
-            app = self._code()
+            app = source_editor(self.store)
             if not app:
                 return None
         path = path_for(root, project.folder.relative)

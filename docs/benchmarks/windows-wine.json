@@ -1,33 +1,39 @@
 {
   "environment": "Wine 11.0 x64 on Linux, Qt windows plugin on isolated Xorg, OS string is emulated",
-  "date_utc": "2026-12-29",
+  "date_utc": "2026-12-30",
   "cpu_quota": 4,
   "memory_limit_gib": 16,
+  "version": "1.0.0",
+  "dataset": "100000 temporary zero-byte files and 100 directories",
   "os": "Windows-10-10.0.19045-SP0",
   "python": "3.12.10",
   "sqlite": "3.49.1",
   "files": 100000,
   "runs": 100,
-  "initial_scan_s": 118.158,
+  "initial_scan_s": 119.304,
   "rows": 100100,
   "query_to_five_choices": {
-    "median_ms": 170.61,
-    "p95_ms": 204.53,
-    "max_ms": 267.34
+    "median_ms": 177.96,
+    "p95_ms": 229.91,
+    "max_ms": 360.39
   },
   "gui": {
     "qt": "6.8.3",
     "platform_plugin": "windows",
-    "import_to_first_paint_ms": 1827.02,
+    "import_to_first_paint_ms": 2814.69,
+    "process_memory_mib": {
+      "working_set": 234.12,
+      "peak_working_set": 234.12
+    },
     "warm_show": {
-      "median_ms": 37.07,
-      "p95_ms": 46.28,
-      "max_ms": 51.26
+      "median_ms": 51.66,
+      "p95_ms": 79.43,
+      "max_ms": 181.72
     },
     "query_to_five_painted_rows": {
-      "median_ms": 342.71,
-      "p95_ms": 390.98,
-      "max_ms": 415.84
+      "median_ms": 339.74,
+      "p95_ms": 397.29,
+      "max_ms": 438.79
     }
   }
 }

@@ -14,6 +14,7 @@ from byte.music.provider import NAMES, Item
 from byte.search.query import name_forms
 from byte.search.text import alias_key, norm
 from byte.storage.library import Entry, Library, identifier, local_ref
+from byte.windows.catalog import source_editor
 
 PARTS = re.compile(
     r"(?:\s*[,;?!\.]\s*(?:(?:и|затем|потом|давай|после этого)\s+)?|"
@@ -193,7 +194,11 @@ def from_action(plan: ActionPlan) -> Entry:
         if plan.op == Op.REVEAL:
             raise ByteError("scenario", "Для сценария выберите открытие папки.")
         return draft("Открыть папку", [{"op": "folder.open", "folder": ref}], bindings)
-    return draft("Открыть документ", [{"op": plan.op.value, "file": ref}], bindings)
+    step = {"op": plan.op.value, "file": ref}
+    if plan.op == Op.OPEN and plan.app:
+        step["app"] = "app.editor"
+        bindings["app.editor"] = plan.app.id
+    return draft("Открыть документ", [step], bindings)
 
 
 def as_template(store, sc: Scenario) -> Entry:
@@ -208,10 +213,8 @@ def as_template(store, sc: Scenario) -> Entry:
             bindings["project.neural"] = project.id
             if project.app_id:
                 bindings["app.vscode"] = project.app_id
-        if not bindings.get("app.vscode"):
-            apps = [a for a in store.apps() if a.vscode and a.approved]
-            if len(apps) == 1:
-                bindings["app.vscode"] = apps[0].id
+        if not bindings.get("app.vscode") and (app := source_editor(store)):
+            bindings["app.vscode"] = app.id
     return Entry(sc.model_copy(update={"id": identifier()}), bindings)
 
 
@@ -241,7 +244,11 @@ def lab_plan(store, text):
     )
     steps = [s.model_dump(exclude_none=True) for s in STUDY.steps]
     steps[1]["name"] = "ЛР{number}.md"
-    entry = draft("Лабораторная", steps, params=params)
+    bindings = {}
+    if editor := source_editor(store):
+        steps[2]["app"] = "app.editor"
+        bindings["app.editor"] = editor.id
+    entry = draft("Лабораторная", steps, bindings, params=params)
     return choose(
         "Выберите папку предмета",
         [

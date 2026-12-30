@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
 from byte.ai.commands import Intent, from_action
 from byte.ai.rules import Choice, Planner, Suggestions
 from byte.core.context import Conversation
-from byte.core.executor import CREATION, Executor, source_editor
+from byte.core.executor import CREATION, Executor
 from byte.core.services import Services
 from byte.core.types import ActionPlan, ByteError, Op, Preview, Result, Template
 from byte.core.workflow import Runner
@@ -33,6 +33,7 @@ from byte.ui.forms import CreateForm, path_box
 from byte.ui.jobs import Jobs
 from byte.ui.theme import GREEN, VIOLET, graphic
 from byte.ui.widgets import OptionRow, brand, button, clear_layout, horizontal, label, tool
+from byte.windows.catalog import source_editor
 from byte.windows.filesystem import SOURCES, path_for
 
 

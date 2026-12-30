@@ -1,33 +1,39 @@
 {
-  "environment": "Linux, Qt offscreen",
-  "date_utc": "2026-12-29",
+  "environment": "Linux x86_64, Qt offscreen plugin",
+  "date_utc": "2026-12-30",
   "cpu_quota": 4,
   "memory_limit_gib": 16,
+  "version": "1.0.0",
+  "dataset": "100000 temporary zero-byte files and 100 directories",
   "os": "Linux-6.18.64-x86_64-with-glibc2.41",
   "python": "3.12.14",
   "sqlite": "3.53.1",
   "files": 100000,
   "runs": 100,
-  "initial_scan_s": 13.118,
+  "initial_scan_s": 11.366,
   "rows": 100100,
   "query_to_five_choices": {
-    "median_ms": 108.96,
-    "p95_ms": 143.5,
-    "max_ms": 179.06
+    "median_ms": 113.48,
+    "p95_ms": 159.41,
+    "max_ms": 305.18
   },
   "gui": {
     "qt": "6.8.3",
     "platform_plugin": "offscreen",
-    "import_to_first_paint_ms": 302.31,
+    "import_to_first_paint_ms": 493.69,
+    "process_memory_mib": {
+      "peak_working_set": 100.19,
+      "working_set": 100.19
+    },
     "warm_show": {
-      "median_ms": 9.3,
-      "p95_ms": 16.68,
-      "max_ms": 28.93
+      "median_ms": 10.98,
+      "p95_ms": 14.72,
+      "max_ms": 78.93
     },
     "query_to_five_painted_rows": {
-      "median_ms": 254.94,
-      "p95_ms": 300.72,
-      "max_ms": 344.0
+      "median_ms": 252.71,
+      "p95_ms": 308.04,
+      "max_ms": 491.79
     }
   }
 }

@@ -371,6 +371,9 @@ class Runtime(QObject):
         if self._resetting or self._locked or self.app.activeModalWidget() or self.palette._busy:
             return
         self.palette.flow.abort_voice()
+        # A late reply to Enter must never execute behind the settings window.
+        if self.palette.mode in {"waiting", "loading", "checking"}:
+            self.palette.reset()
         self.palette.hide()
         self.settings.show_page(page)
 

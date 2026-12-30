@@ -28,7 +28,7 @@ from byte.core.types import (
 from byte.storage.database import Store
 from byte.storage.journal import Journal
 from byte.windows import filesystem as fs
-from byte.windows.catalog import verify_app
+from byte.windows.catalog import source_editor, verify_app
 from byte.windows.launcher import Launcher
 
 CREATION = {Op.NOTE, Op.FOLDER}
@@ -47,12 +47,6 @@ def invalid() -> ByteError:
 
 def render(creation: Creation, today: date) -> bytes:
     return generate(creation, today)[0]
-
-
-def source_editor(store: Store) -> App | None:
-    apps = [a for a in store.apps() if a.approved and a.vscode]
-    selected = store.aliases().get("редактор")
-    return apps[0] if len(apps) == 1 else next((a for a in apps if a.id == selected), None)
 
 
 class Validator:
@@ -150,10 +144,19 @@ class Validator:
                     if plan.project:
                         raise invalid()
                     ext = Path(ref.name).suffix.casefold()
-                    if plan.op == Op.OPEN and not ref.is_dir and ext in fs.SOURCES:
+                    if (
+                        plan.op == Op.OPEN
+                        and not ref.is_dir
+                        and (
+                            ext in fs.SOURCES
+                            or plan.app
+                            and ext in {".md", ".txt", ".json", ".csv"}
+                        )
+                    ):
                         if not plan.app or not plan.app.vscode:
                             raise ByteError(
-                                "editor", "Для исходников выберите VS Code в «Программах»."
+                                "editor",
+                                "Для открытия в редакторе выберите VS Code в «Программах».",
                             )
                         self._app(plan.app, stack)
                     elif plan.app:

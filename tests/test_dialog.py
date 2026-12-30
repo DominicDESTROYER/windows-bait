@@ -2,12 +2,12 @@ from datetime import datetime
 
 import pytest
 
-from byte.ai.commands import Router, from_action
+from byte.ai.commands import Router, as_template, from_action
 from byte.ai.rules import Planner, Suggestions
 from byte.core.context import Context
 from byte.core.spec import parse_scenario
-from byte.core.templates import REST
-from byte.core.types import ActionPlan, Creation, Op, Template, root_ref
+from byte.core.templates import REST, STUDY
+from byte.core.types import ActionPlan, ByteError, Creation, Op, Template, root_ref
 from byte.core.workflow import Runner
 from byte.storage.library import Entry, Library
 
@@ -36,6 +36,44 @@ def test_dialog_study_followup_edit_and_save(router, root, store, launcher):
     assert saved.kind == "edit" and saved.entry.scenario.name == "Лаба"
     assert saved.entry.scenario.parameters[1].id == "number"
     assert not runner.library.entries() and not launcher.calls and not list(root.path.iterdir())
+
+
+def test_study_and_guided_lab_coexist(router, root, store, launcher, app_factory):
+    root = store.update_root(root.id, root.rights, name="Электроника")
+    editor = app_factory()
+    runner = Runner(store, launcher)
+    saved = runner.library.save(as_template(store, STUDY))
+    assert router.route("Учёба", Context()).entry == saved
+    assert router.route("Подготовь всё для лабы", Context()).kind == "study"
+    intent = router.route("Электроника, четвёртая", Context(), study=True)
+    preview = runner.prepare(intent.entry, intent.values)
+    assert preview.steps[2].action.app == editor
+    assert editor.name in preview.steps[2].detail
+    assert not launcher.calls
+    runner.run(preview)
+    assert launcher.calls == [
+        ("open", root.path),
+        ("launch", editor.path, root.path / "ЛР4.md"),
+    ]
+
+
+def test_document_editor_is_limited_to_text_and_approved_adapter(
+    router, root, store, launcher, app_factory
+):
+    root = store.update_root(root.id, root.rights, name="Электроника")
+    app_factory()
+    other = app_factory("Other.exe", "Приложение")
+    runner = Runner(store, launcher)
+    intent = router.route("Электроника, четвёртая", Context(), study=True)
+    preview = runner.prepare(Entry(intent.entry.scenario, {"app.editor": other.id}), intent.values)
+    assert preview.steps[2].code == "editor"
+    raw = intent.entry.scenario.model_dump(mode="json", exclude_none=True)
+    raw["steps"][1]["name"] = "Таблица.xlsx"
+    preview = runner.prepare(Entry(parse_scenario(raw), intent.entry.bindings), intent.values)
+    assert preview.steps[2].error and not launcher.calls
+    raw["steps"][2]["op"] = "document.reveal"
+    with pytest.raises(ByteError, match="Шаг 3"):
+        parse_scenario(raw)
 
 
 @pytest.mark.parametrize(

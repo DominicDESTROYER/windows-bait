@@ -88,10 +88,7 @@
           "type": "string"
         },
         "op": {
-          "enum": [
-            "document.open",
-            "document.reveal"
-          ],
+          "const": "document.open",
           "title": "Op",
           "type": "string"
         },
@@ -99,6 +96,19 @@
           "pattern": "^(app|project|folder|file|site|playlist|param|result)\\.[a-z][a-z0-9_-]{0,47}$",
           "title": "File",
           "type": "string"
+        },
+        "app": {
+          "anyOf": [
+            {
+              "pattern": "^(app|project|folder|file|site|playlist|param|result)\\.[a-z][a-z0-9_-]{0,47}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "App"
         }
       },
       "required": [
@@ -512,6 +522,42 @@
       "title": "ReminderStep",
       "type": "object"
     },
+    "RevealStep": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "on_error": {
+          "default": "stop",
+          "enum": [
+            "stop",
+            "continue"
+          ],
+          "title": "On Error",
+          "type": "string"
+        },
+        "op": {
+          "const": "document.reveal",
+          "title": "Op",
+          "type": "string"
+        },
+        "file": {
+          "pattern": "^(app|project|folder|file|site|playlist|param|result)\\.[a-z][a-z0-9_-]{0,47}$",
+          "title": "File",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "file"
+      ],
+      "title": "RevealStep",
+      "type": "object"
+    },
     "SiteStep": {
       "additionalProperties": false,
       "properties": {
@@ -699,7 +745,7 @@
           "mapping": {
             "app.launch": "#/$defs/LaunchStep",
             "document.open": "#/$defs/DocumentStep",
-            "document.reveal": "#/$defs/DocumentStep",
+            "document.reveal": "#/$defs/RevealStep",
             "folder.create": "#/$defs/MakeFolderStep",
             "folder.open": "#/$defs/FolderStep",
             "music.next": "#/$defs/PlaybackStep",
@@ -729,6 +775,9 @@
           },
           {
             "$ref": "#/$defs/DocumentStep"
+          },
+          {
+            "$ref": "#/$defs/RevealStep"
           },
           {
             "$ref": "#/$defs/CreateStep"

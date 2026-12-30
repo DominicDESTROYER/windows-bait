@@ -33,7 +33,7 @@ STUDY = parse_scenario(
         "version": 1,
         "id": "study",
         "name": "Учёба",
-        "phrases": ["учёба", "подготовь всё для лабы"],
+        "phrases": ["учёба", "пора учиться"],
         "parameters": [{"id": "subject", "kind": "folder", "label": "Папка предмета"}],
         "steps": [
             {"id": "s1", "op": "folder.open", "folder": "param.subject"},
