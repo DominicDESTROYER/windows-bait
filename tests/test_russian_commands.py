@@ -7,9 +7,11 @@ from pathlib import Path
 
 import pytest
 
+from byte.ai.commands import Intent, Router
 from byte.ai.rules import Planner
 from byte.core.context import Context
 from byte.core.types import Op, Rights
+from byte.core.workflow import Runner
 from byte.search.indexer import scan
 from byte.storage.database import Store
 from byte.windows.catalog import inspect_app
@@ -118,7 +120,30 @@ def describe(plan, store):
 @pytest.mark.parametrize("row", COMMANDS, ids=[row["номер"] for row in COMMANDS])
 def test_local_rules(row, demo):
     planner, context = demo
-    view = planner.suggest(row["команда"], context)
+    verify(row, planner, planner.suggest(row["команда"], context))
+
+
+@pytest.mark.parametrize("row", COMMANDS, ids=[row["номер"] for row in COMMANDS])
+def test_full_dialog_router(row, demo, launcher):
+    planner, context = demo
+    view = Router(planner).route(row["команда"], context)
+    if row["номер"] == "097":
+        # The single-action P0 rules refuse compound sentences. P1 must show
+        # both concrete apps in a new plan without launching either of them.
+        assert isinstance(view, Intent) and view.kind == "plan" and not view.direct
+        plan = Runner(planner.store, launcher).prepare(view.entry)
+        assert plan.runnable and not plan.trusted
+        assert [describe(s.action, planner.store) for s in plan.steps] == [
+            "запуск Code.exe",
+            "запуск firefox.exe",
+        ]
+    else:
+        assert not isinstance(view, Intent)
+        verify(row, planner, view)
+    assert not launcher.calls
+
+
+def verify(row, planner, view):
     if view.items:
         mode = (
             "выбор" if view.choose else "предпросмотр" if view.items[0].plan.creation else "команда"

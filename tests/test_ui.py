@@ -319,6 +319,7 @@ def test_runtime_tray_pause_revoke_and_session_lock(
         assert session.palette.memory.snapshot().shown
         session.host.locked.emit()
         assert not session.palette.memory.snapshot().shown
+        session.host.unlocked.emit()
         submit(qtbot, session.palette, "Создай заметку План", "preview")
         old = session.palette.preview
         qtbot.mouseClick(session.palette.gear, CLICK)

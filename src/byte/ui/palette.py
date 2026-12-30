@@ -20,11 +20,15 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from byte.ai.commands import Intent, from_action
 from byte.ai.rules import Choice, Planner, Suggestions
 from byte.core.context import Conversation
 from byte.core.executor import CREATION, Executor, source_editor
+from byte.core.services import Services
 from byte.core.types import ActionPlan, ByteError, Op, Preview, Result, Template
+from byte.core.workflow import Runner
 from byte.storage.database import Store
+from byte.ui.dialogue import Dialogue
 from byte.ui.forms import CreateForm, path_box
 from byte.ui.jobs import Jobs
 from byte.ui.theme import GREEN, VIOLET, graphic
@@ -55,7 +59,15 @@ class Palette(QWidget):
     refresh_requested = Signal()
     quit_requested = Signal()
 
-    def __init__(self, store: Store, executor: Executor, jobs: Jobs, *, tray: bool = True):
+    def __init__(
+        self,
+        store: Store,
+        executor: Executor,
+        jobs: Jobs,
+        *,
+        tray: bool = True,
+        runner: Runner | None = None,
+    ):
         flags = (
             Qt.WindowType.FramelessWindowHint
             | Qt.WindowType.WindowStaysOnTopHint
@@ -86,6 +98,19 @@ class Palette(QWidget):
         self._busy = False
         self._screen = None
         self._setup()
+        if not executor.services:
+            executor.services = (
+                runner.services if runner else Services(store, executor.launcher.browse)
+            )
+            executor.validator.services = executor.services
+        self.runner = runner or Runner(store, executor.launcher, executor.services)
+        self.flow = Dialogue(self, self.runner)
+        self.mic.pressed.connect(self.flow.voice_start)
+        self.mic.released.connect(self.flow.voice_release)
+        self.voice_limit = QTimer(self)
+        self.voice_limit.setSingleShot(True)
+        self.voice_limit.timeout.connect(self.flow.voice_release)
+        self.mic.pressed.connect(lambda: self.voice_limit.start(30000))
         self.timer = QTimer(self)
         self.timer.setSingleShot(True)
         self.timer.setInterval(110)
@@ -137,6 +162,9 @@ class Palette(QWidget):
         self.command.setMaxLength(512)
         self.command.setMinimumHeight(34)
         edit.addWidget(self.command, 1)
+        self.mic = tool("voice", "Удерживайте для ввода голосом · F4", lambda: None)
+        self.mic.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        edit.addWidget(self.mic)
         self.clear_button = tool("close", "Очистить команду", self.reset)
         self.clear_button.hide()
         edit.addWidget(self.clear_button)
@@ -250,8 +278,11 @@ class Palette(QWidget):
         self.rows.clear()
         self.actions.clear()
         self.primary = self.preview = self.remember = None
-        self.command.setReadOnly(mode in {"preview", "approval", "busy"})
-        self.clear_button.setVisible(bool(self.command.text()) and mode != "busy")
+        self.command.setReadOnly(mode in {"preview", "approval", "busy", "running", "listening"})
+        self.clear_button.setVisible(
+            bool(self.command.text()) and mode not in {"busy", "running", "listening"}
+        )
+        self.mic.setEnabled(mode not in {"busy", "running"})
         clear_layout(self.body)
         self.area.verticalScrollBar().setValue(0)
 
@@ -286,7 +317,7 @@ class Palette(QWidget):
     def _activate(self, index: int):
         if (
             self._busy
-            or self.mode not in {"home", "suggestions"}
+            or self.mode not in {"home", "suggestions", "options"}
             or index < 0
             or index >= len(self.actions)
         ):
@@ -305,6 +336,10 @@ class Palette(QWidget):
             return
         self._invalidate()
         self.executor.cancel()
+        self.flow.editing()
+        self.flow.abort_voice()
+        self.flow.study = False
+        self.flow.voice_text = False
         self.command.blockSignals(True)
         self.command.clear()
         self.command.blockSignals(False)
@@ -336,7 +371,7 @@ class Palette(QWidget):
             )
         self._add(
             OptionRow(
-                "note-add", "Создать заметку", "Markdown или TXT с предпросмотром", "Документы"
+                "note-add", "Создать документ", "Заметка, таблица, исходник или PDF", "Документы"
             ),
             lambda: self.compose(False),
         )
@@ -356,6 +391,29 @@ class Palette(QWidget):
             if self.store.projects()
             else self.settings_requested.emit("projects"),
         )
+        shortcuts = horizontal(6)
+        shortcuts.addWidget(
+            button(
+                "Сценарии", lambda: self.settings_requested.emit("scenarios"), "soft", "scenarios"
+            )
+        )
+        shortcuts.addWidget(
+            button("Таймеры", lambda: self.settings_requested.emit("timers"), "", "timer")
+        )
+        shortcuts.addWidget(
+            button("Музыка", lambda: self.settings_requested.emit("music"), "", "music")
+        )
+        shortcuts.addStretch()
+        if any(e.favourite for e in self.runner.library.entries(enabled=True)):
+            shortcuts.addWidget(
+                button("Избранное", lambda: self.prefill("Избранное"), "soft", "star")
+            )
+        elif self.store.get("setup.done") != "1":
+            shortcuts.addWidget(
+                button("Быстрый старт", lambda: self.settings_requested.emit("welcome"), "", "next")
+            )
+        self.body.addSpacing(5)
+        self.body.addLayout(shortcuts)
         self._select(0)
         self._footer("Перейти")
 
@@ -369,6 +427,7 @@ class Palette(QWidget):
         self.last_activity = time.monotonic()
         self._invalidate()
         self.executor.cancel()
+        self.flow.editing()
         if not text.strip():
             self.home()
             return
@@ -391,7 +450,9 @@ class Palette(QWidget):
         request_id = self._query_id
         cancel = self._cancel = threading.Event()
         context = self._edit_memory.snapshot()
+        previous, study = self.flow.previous, self.flow.study
         self.mode = "loading"
+        self.flow.status.emit("Ищу")
 
         def ready(view: Suggestions):
             if request_id != self._query_id:
@@ -399,7 +460,10 @@ class Palette(QWidget):
             submit = self._enter_pending
             self._enter_pending = False
             self.memory = self._edit_memory.branch()
-            self.show_view(view)
+            if isinstance(view, Intent):
+                self.flow.show(view)
+            else:
+                self.show_view(view)
             if submit:
                 self._enter()
 
@@ -409,10 +473,15 @@ class Palette(QWidget):
                 self.show_error(exc)
 
         self.jobs.run(
-            lambda: self.planner.suggest(text, context, cancelled=cancel.is_set), ready, failed
+            lambda: self.flow.router.route(
+                text, context, previous, study=study, cancelled=cancel.is_set
+            ),
+            ready,
+            failed,
         )
 
     def show_view(self, view: Suggestions):
+        self.flow.status.emit("Нашёл" if view.items else "Уточните")
         self._stage("suggestions")
         self.view = view
         if view.listing:
@@ -498,12 +567,26 @@ class Palette(QWidget):
 
     def _choose(self, choice: Choice):
         remember = choice.remember if self.remember and self.remember.isChecked() else ""
+        if (
+            self.flow.voice_text
+            and choice.plan.op not in CREATION
+            and not (choice.plan.app and not choice.plan.app.approved)
+        ):
+            try:
+                self.flow.prepare(
+                    Intent("plan", choice.title, entry=from_action(choice.plan), source="Голос"),
+                    automatic=False,
+                )
+            except ByteError as exc:
+                self.show_error(exc)
+            return
         self.perform(choice.plan, remember)
 
     def perform(self, plan: ActionPlan, remember: str = ""):
         if self._busy:
             return
         self._invalidate()
+        self.runner.discard()
         if plan.op in CREATION:
             self._submit(lambda: self.executor.preview(plan), plan)
         elif plan.app and not plan.app.approved:
@@ -585,6 +668,7 @@ class Palette(QWidget):
         self.command.setFocus()
 
     def show_preview(self, preview: Preview):
+        self.flow.remember_action(preview.plan)
         self._stage("preview")
         self.preview = preview
         plan = preview.plan
@@ -660,6 +744,8 @@ class Palette(QWidget):
         self.perform(ActionPlan(Op.OPEN, preview.conflict, app))
 
     def show_result(self, result: Result, plan: ActionPlan):
+        self.flow.remember_action(plan)
+        self.flow.status.emit("Готово" if not result.warning else "Нужна проверка")
         self._previous_text = ""
         self._stage("result")
         self._message("warning" if result.warning else "check", result.message, result.warning)
@@ -682,6 +768,8 @@ class Palette(QWidget):
                 pass
         self.body.addSpacing(8)
         row = horizontal()
+        if self.flow.previous:
+            row.addWidget(button("Сохранить как сценарий", self.flow.save_current, "soft"))
         row.addStretch()
         if result.target and plan.op != Op.REVEAL:
             row.addWidget(
@@ -702,6 +790,7 @@ class Palette(QWidget):
             self.refresh_requested.emit()
 
     def show_error(self, error: ByteError, plan: ActionPlan | None = None):
+        self.flow.status.emit("Ошибка")
         self._stage("error")
         self._message("warning", "Действие не выполнено", str(error))
         row = horizontal()
@@ -789,6 +878,30 @@ class Palette(QWidget):
 
     def eventFilter(self, obj, event):
         if (
+            event.type() in {QEvent.Type.WindowDeactivate, QEvent.Type.Hide}
+            and obj is self
+            and hasattr(self, "flow")
+            and self.flow.recording
+        ):
+            self.flow.abort_voice()
+            self.reset()
+        if (
+            event.type() in {QEvent.Type.KeyPress, QEvent.Type.KeyRelease}
+            and isinstance(obj, QWidget)
+            and obj.window() is self
+            and event.key() == Qt.Key.Key_F4
+            and not event.modifiers()
+            and self.mic.isVisible()
+        ):
+            if not event.isAutoRepeat():
+                if event.type() == QEvent.Type.KeyPress:
+                    self.flow.voice_start()
+                    self.voice_limit.start(30000)
+                else:
+                    self.flow.voice_release()
+                    self.voice_limit.stop()
+            return True
+        if (
             event.type() != QEvent.Type.KeyPress
             or not isinstance(obj, QWidget)
             or obj.window() is not self
@@ -805,14 +918,14 @@ class Palette(QWidget):
             return True
         if key == Qt.Key.Key_Escape:
             if not event.isAutoRepeat():
-                if self.mode in {"home", "result", "busy"}:
+                if self.mode in {"home", "result", "busy", "running", "report"}:
                     self.dismiss()
                 elif self.mode in {"preview", "approval"}:
                     self.cancel_plan()
                 else:
                     self.reset()
             return True
-        if self.mode in {"home", "suggestions"} and self.rows:
+        if self.mode in {"home", "suggestions", "options"} and self.rows:
             if key == Qt.Key.Key_Down:
                 self._select(self.selected + 1)
                 return True
@@ -822,10 +935,13 @@ class Palette(QWidget):
         return False
 
     def _expire(self):
+        if not self._busy:
+            self.flow.stale()
         if self.mode != "home" and not self._busy and time.monotonic() - self.last_activity >= 600:
             self.clear_context()
 
     def clear_context(self):
+        self.flow.clear()
         self.memory.clear()
         self._edit_memory.clear()
         self._previous_text = ""

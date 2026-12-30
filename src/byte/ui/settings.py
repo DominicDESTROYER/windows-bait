@@ -1,140 +1,52 @@
 """Local settings. Removing a binding never deletes an application or user document."""
 
 from datetime import datetime
-from html import escape
 from pathlib import Path
 
-from PySide6.QtCore import QRect, QRectF, QSize, QStandardPaths, Qt, Signal
-from PySide6.QtGui import QColor, QIcon, QPainter, QPen
+from PySide6.QtCore import QStandardPaths, Qt, Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
+    QCheckBox,
     QComboBox,
     QDialog,
     QFileDialog,
     QFrame,
     QHBoxLayout,
     QLineEdit,
-    QListWidget,
-    QListWidgetItem,
     QScrollArea,
     QStackedWidget,
-    QStyle,
-    QStyledItemDelegate,
     QVBoxLayout,
     QWidget,
 )
 
 from byte import __version__
 from byte.core.types import ActionPlan, ByteError, Op, Project, root_ref
+from byte.core.workflow import Runner
 from byte.search.indexer import IndexService
 from byte.search.text import norm
 from byte.storage.database import Store
 from byte.ui.forms import AliasForm, ProjectForm, RootForm, choose_dir
-from byte.ui.theme import INK, MUTED, SOFT, VIOLET, font, graphic
+from byte.ui.inventory import EmptyList, fill, inventory, selection
+from byte.ui.jobs import Jobs
 from byte.ui.widgets import Dropdown, ask, brand, button, group, horizontal, label, tool
 from byte.windows.catalog import inspect_app, verify_app
 from byte.windows.filesystem import path_for, user_error
-from byte.windows.hotkey import Hotkey
+from byte.windows.hotkey import Hotkey, parse
+from byte.windows.launcher import WindowsLauncher
 
 PAGES = {
+    "welcome": ("Быстрый старт", "cat"),
+    "scenarios": ("Сценарии", "scenarios"),
     "roots": ("Папки", "folder"),
     "apps": ("Программы", "apps"),
     "projects": ("Проекты", "project"),
+    "sites": ("Сайты", "site"),
+    "timers": ("Таймеры", "timer"),
+    "music": ("Музыка", "music"),
+    "model": ("Модель и голос", "model"),
+    "journal": ("Журнал", "history"),
     "settings": ("Настройки", "settings"),
 }
-
-
-class InventoryRow(QStyledItemDelegate):
-    """Keep long paths readable regardless of Windows' default item font."""
-
-    def paint(self, painter, option, index):
-        painter.save()
-        try:
-            rect = option.rect
-            selected = bool(option.state & QStyle.StateFlag.State_Selected)
-            hovered = bool(option.state & QStyle.StateFlag.State_MouseOver)
-            if selected or hovered:
-                painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-                painter.setPen(QPen(QColor("#E2DDFD" if selected else "#F7F7FB"), 1))
-                painter.setBrush(QColor(SOFT if selected else "#F7F7FB"))
-                painter.drawRoundedRect(QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5), 9, 9)
-            x, y = rect.x(), rect.y()
-            badge = index.data(Qt.ItemDataRole.DecorationRole)
-            badge.paint(painter, QRect(x + 12, y + 12, 36, 36))
-            title, _, path = index.data().partition("\n")
-            for value, top, face, color in (
-                (title, 8, font(14, True), VIOLET if selected else INK),
-                (path, 30, font(13), MUTED),
-            ):
-                painter.setFont(face)
-                painter.setPen(QColor(color))
-                box = QRect(x + 60, y + top, max(0, rect.width() - 72), 22)
-                elided = painter.fontMetrics().elidedText(
-                    value, Qt.TextElideMode.ElideMiddle, box.width()
-                )
-                painter.drawText(box, Qt.AlignmentFlag.AlignVCenter, elided)
-        finally:
-            painter.restore()
-
-
-class EmptyList(QFrame):
-    def __init__(self, symbol: str, title: str, hint: str):
-        super().__init__()
-        self.setObjectName("empty")
-        self.setMinimumHeight(180)
-        column = QVBoxLayout(self)
-        column.setContentsMargins(30, 18, 30, 18)
-        column.setSpacing(9)
-        column.addStretch()
-        picture = label()
-        picture.setPixmap(graphic(symbol, 56, tile=True))
-        column.addWidget(picture, 0, Qt.AlignmentFlag.AlignHCenter)
-        column.addWidget(label(title, "heading"), 0, Qt.AlignmentFlag.AlignHCenter)
-        self.hint = label(hint, "muted", wrap=True)
-        self.hint.setFixedWidth(390)
-        self.hint.setMinimumHeight(56)
-        self.hint.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
-        column.addWidget(self.hint, 0, Qt.AlignmentFlag.AlignHCenter)
-        column.addStretch()
-
-    def setText(self, text):
-        self.hint.setText(text)
-
-
-def inventory(title: str) -> QListWidget:
-    widget = QListWidget()
-    widget.setAccessibleName(title)
-    widget.setItemDelegate(InventoryRow(widget))
-    widget.setMouseTracking(True)
-    widget.setIconSize(QSize(36, 36))
-    widget.setTextElideMode(Qt.TextElideMode.ElideMiddle)
-    widget.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-    widget.setMinimumHeight(145)
-    widget.setUniformItemSizes(True)
-    return widget
-
-
-def fill(widget: QListWidget, entries: list[tuple[str, str, str, str]], preferred: str = ""):
-    prior = preferred or selection(widget)
-    widget.blockSignals(True)
-    widget.clear()
-    idx = 0
-    for i, (key, symbol, name, path) in enumerate(entries):
-        item = QListWidgetItem(QIcon(graphic(symbol, 36, tile=True)), f"{name}\n{path}")
-        item.setData(Qt.ItemDataRole.UserRole, key)
-        item.setToolTip(f"<qt>{escape(path)}</qt>")
-        item.setSizeHint(QSize(100, 60))
-        widget.addItem(item)
-        if key == prior:
-            idx = i
-    widget.blockSignals(False)
-    widget.setCurrentRow(idx if entries else -1)
-    widget.setVisible(bool(entries))
-
-
-def selection(widget: QListWidget) -> str:
-    item = widget.currentItem()
-    return item.data(Qt.ItemDataRole.UserRole) if item else ""
 
 
 class Settings(QDialog):
@@ -143,26 +55,60 @@ class Settings(QDialog):
     discover = Signal()
     shortcut = Signal()
     quit_requested = Signal()
+    scenario = Signal(object)
+    command = Signal(object)
+    music_item = Signal(object)
+    prefill = Signal(str)
+    reset_requested = Signal()
 
-    def __init__(self, store: Store, index: IndexService, hotkey: Hotkey):
+    def __init__(
+        self,
+        store: Store,
+        index: IndexService,
+        hotkey: Hotkey,
+        *,
+        runner: Runner | None = None,
+        jobs: Jobs | None = None,
+    ):
+        from byte.ui.music import MusicPage
+        from byte.ui.options import JournalPage, ModelPage, SitePage, TimersPage
+        from byte.ui.scenarios import ScenarioPage
+
         super().__init__()
         self.store, self.index, self.hotkey = store, index, hotkey
+        self.runner = runner or Runner(store, WindowsLauncher())
+        self.jobs = jobs or Jobs(store.close)
+        if jobs is None:
+            self.destroyed.connect(self.jobs.close)
         self.setWindowTitle("Байт · Настройки")
-        self.resize(902, 632)
-        self.setMinimumSize(780, 510)
+        screen = self.screen().availableGeometry()
+        self.setMinimumSize(min(780, screen.width() - 12), min(510, screen.height() - 48))
+        self.resize(min(980, screen.width() - 12), min(732, screen.height() - 48))
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
         side = QFrame()
         side.setObjectName("sidebar")
-        side.setFixedWidth(192)
+        side.setFixedWidth(206)
         nav = QVBoxLayout(side)
         nav.setContentsMargins(14, 20, 14, 16)
         nav.setSpacing(5)
         logo = brand()
         logo.addStretch()
         nav.addLayout(logo)
-        nav.addSpacing(20)
+        nav.addSpacing(12)
+        rail = QScrollArea()
+        rail.setWidgetResizable(True)
+        rail.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        rail.setStyleSheet("QScrollArea, QWidget#rail { background: transparent; border: 0; }")
+        rail_body = QWidget()
+        rail_body.setObjectName("rail")
+        links = QVBoxLayout(rail_body)
+        links.setContentsMargins(0, 0, 0, 0)
+        links.setSpacing(3)
+        rail.setWidget(rail_body)
+        nav.addWidget(rail, 1)
+        self.rail = rail
         self.nav = QButtonGroup(self)
         self.nav.setExclusive(True)
         self.stack = QStackedWidget()
@@ -172,7 +118,7 @@ class Settings(QDialog):
             item.setCheckable(True)
             self.nav.addButton(item, i)
             item.clicked.connect(lambda checked=False, page=key: self.select(page))
-            nav.addWidget(item)
+            links.addWidget(item)
             panel = QWidget()
             panel.setStyleSheet("QWidget#content { background: white; }")
             panel.setObjectName("content")
@@ -181,11 +127,12 @@ class Settings(QDialog):
             wrapper.setWidget(panel)
             self.stack.addWidget(wrapper)
             page = QVBoxLayout(panel)
-            page.setContentsMargins(28, 26, 28, 20)
+            margin = 18 if self.width() < 850 else 28
+            page.setContentsMargins(margin, 26, margin, 20)
             page.setSpacing(13)
             page.addWidget(label(name, "title"))
             self.pages[key] = page
-        nav.addStretch()
+        links.addStretch()
         nav.addWidget(button("К командам", self.accept, "soft", "back"))
         nav.addSpacing(6)
         bottom = horizontal()
@@ -195,10 +142,29 @@ class Settings(QDialog):
         nav.addLayout(bottom)
         layout.addWidget(side)
         layout.addWidget(self.stack, 1)
+        self._build_welcome()
         self._build_roots()
         self._build_apps()
         self._build_projects()
         self._build_settings()
+        self.scenario_page = ScenarioPage(self.runner, self.jobs)
+        self.scenario_page.changed.connect(self.changed.emit)
+        self.scenario_page.launch.connect(self._launch)
+        self.model_page = ModelPage(self)
+        self.music_page = MusicPage(self)
+        self.site_page = SitePage(self)
+        self.timers_page = TimersPage(self)
+        self.journal_page = JournalPage(self)
+        self.extra_pages = {
+            "scenarios": self.scenario_page,
+            "model": self.model_page,
+            "music": self.music_page,
+            "sites": self.site_page,
+            "timers": self.timers_page,
+            "journal": self.journal_page,
+        }
+        for key, widget in self.extra_pages.items():
+            self.pages[key].addWidget(widget, 1)
         self.select("roots")
 
     def closeEvent(self, event):
@@ -219,9 +185,24 @@ class Settings(QDialog):
     def select(self, page: str):
         idx = list(PAGES).index(page)
         self.nav.button(idx).setChecked(True)
+        self.rail.ensureWidgetVisible(self.nav.button(idx), 0, 3)
         self.stack.setCurrentIndex(idx)
+        if page in self.extra_pages:
+            current = self.extra_pages[page]
+            if page in {"music", "model"}:
+                current.sync()
+            else:
+                current.refresh()
         if page == "settings":
             self.sync_shortcut()
+            self.pet_check.blockSignals(True)
+            self.pet_check.setChecked(self.store.get("pet") == "1")
+            self.pet_check.blockSignals(False)
+        if page == "welcome":
+            self.welcome_status.setText(
+                f"Папок {len(self.store.roots())}    ·    Программ {len(self.store.apps())}    ·    "
+                f"Сценариев {len(self.runner.library.entries())}"
+            )
 
     def reload(self):
         self.refresh_roots()
@@ -241,6 +222,72 @@ class Settings(QDialog):
     def _finish(self, plan: ActionPlan):
         self.accept()
         self.request.emit(plan)
+
+    def intent(self, value):
+        self.accept()
+        self.command.emit(value)
+
+    def _launch(self, entry):
+        self.accept()
+        self.scenario.emit(entry)
+
+    def _build_welcome(self):
+        page = self.pages["welcome"]
+        page.addWidget(
+            label(
+                "Байт ищет файлы и запускает программы на этом компьютере. Выберите, с чего начать. К любому шагу можно вернуться.",
+                "muted",
+                wrap=True,
+            )
+        )
+        self.welcome_status = label("", "success")
+        page.addWidget(self.welcome_status)
+        for title, detail, links in (
+            (
+                "1   Папки и заметки",
+                "Разрешите поиск и открытие в нужных папках. Для заметок выберите одну папку с правом создания.",
+                [("roots", "Выбрать папки")],
+            ),
+            (
+                "2   Программы и проекты",
+                "Назначьте редактор и браузер. Свяжите проект с папкой и редактором кода.",
+                [("apps", "Программы"), ("projects", "Проекты")],
+            ),
+            (
+                "3   По желанию",
+                "Правила и поиск работают без модели. Музыка требует отдельного входа. Микрофон по умолчанию выключен.",
+                [("model", "Модель и голос"), ("music", "Музыка")],
+            ),
+            (
+                "4   Готовые сценарии",
+                "Привяжите проект для «Пора кодить» или папку для «Учёбы». «Перерыв» запустит таймер и без плеера.",
+                [("scenarios", "К шаблонам")],
+            ),
+        ):
+            panel, content = group(6)
+            row = horizontal()
+            row.addWidget(label(title, "heading"), 1)
+            for dest, text in links:
+                row.addWidget(
+                    button(text, lambda _=False, k=dest: self.select(k), "soft", PAGES[dest][1])
+                )
+            content.addLayout(row)
+            content.addWidget(label(detail, "muted", wrap=True))
+            page.addWidget(panel)
+        page.addStretch()
+        actions = horizontal()
+        actions.addWidget(button("Проверить «Открой редактор»", self.test_editor, "", "keyboard"))
+        actions.addStretch()
+        actions.addWidget(button("Перейти к командам", self.finish_setup, "primary", "next"))
+        page.addLayout(actions)
+
+    def finish_setup(self):
+        self.store.put("setup.done", "1")
+        self.accept()
+
+    def test_editor(self):
+        self.accept()
+        self.prefill.emit("Открой редактор")
 
     def _build_roots(self):
         page = self.pages["roots"]
@@ -341,6 +388,7 @@ class Settings(QDialog):
                 (rights.search, "Искать"),
                 (rights.open, "Открывать"),
                 (rights.create, "Создавать"),
+                (self.store.development(state.root.id), "Разработка"),
             )
             if on
         ]
@@ -703,12 +751,24 @@ class Settings(QDialog):
         self.key_error = label("", "error", wrap=True)
         content.addWidget(self.key_error)
         page.addWidget(panel)
+        companion, content = group()
+        self.pet_check = QCheckBox("Показывать Байта поверх окон")
+        self.pet_check.toggled.connect(self.toggle_pet)
+        content.addWidget(self.pet_check)
+        content.addWidget(
+            label(
+                "Щёлкните по коту для ввода команды. Перетащите его в удобное место.",
+                "muted",
+                wrap=True,
+            )
+        )
+        page.addWidget(companion)
         local, content = group()
         content.addWidget(label("Локальные данные", "heading"))
         content.addWidget(
             label(
                 "Байт хранит имена, пути и даты на этом компьютере. Тексты команд "
-                "и документов не сохраняются в журнале. Модель и плеер отключены.",
+                "и документов не сохраняются в журнале. Данные входа хранятся отдельно в Windows.",
                 "muted",
                 wrap=True,
             )
@@ -721,9 +781,27 @@ class Settings(QDialog):
         content.addLayout(controls)
         self.data_hint = label("", "success", wrap=True)
         content.addWidget(self.data_hint)
+        content.addWidget(button("Сбросить данные Байта…", self.confirm_reset, "danger"))
         page.addWidget(local)
         page.addStretch()
         page.addWidget(button("Выйти из Байта", self.quit_requested.emit))
+
+    def toggle_pet(self, checked):
+        self.store.put("pet", str(int(checked)))
+        self.changed.emit()
+
+    def confirm_reset(self):
+        if self.runner.running:
+            self.data_hint.setText("Сначала остановите выполнение сценария.")
+            return
+        if ask(
+            self,
+            "Сбросить данные Байта?",
+            "Будут удалены подключения, индекс, привязки, сценарии, таймеры, журнал и настройки. "
+            "Созданные документы, пользовательские папки и программы сохранятся.",
+            "Сбросить",
+        ):
+            self.reset_requested.emit()
 
     def sync_shortcut(self):
         active = self.hotkey.active
@@ -735,6 +813,9 @@ class Settings(QDialog):
 
     def apply_key(self):
         try:
+            wanted = parse(self.key_input.text()).text
+            if any(e.hotkey == wanted for e in self.runner.library.entries()):
+                raise ByteError("occupied", "Сочетание назначено сценарию. Выберите другое.")
             text = self.hotkey.change(self.key_input.text())
             self.store.put("hotkey", text)
             self.store.put("hotkey_off", "0")

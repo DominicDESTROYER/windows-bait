@@ -1,4 +1,4 @@
-"""Shared visual vocabulary for the palette and the four local settings pages."""
+"""Shared palette, settings, editor and tray graphics."""
 
 from functools import lru_cache
 
@@ -62,6 +62,19 @@ def app_icon() -> QIcon:
 
 # Small stroke icons drawn in a 24-unit view box. No network, font glyphs or theme dependency.
 _PATHS = {
+    "scenarios": '<rect x="3" y="3" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/><path d="M6.5 9v6a3 3 0 0 0 3 3H14m0-12h6m-3-3v6"/>',
+    "music": '<path d="M9 17V5l12-2v12M9 9l12-2"/><ellipse cx="5.8" cy="17.5" rx="3.2" ry="2.8"/><ellipse cx="17.8" cy="15.3" rx="3.2" ry="2.8"/>',
+    "model": '<rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3m6-3v3m-6 14v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/><rect x="9" y="9" width="6" height="6" rx="1"/>',
+    "timer": '<circle cx="12" cy="14" r="8"/><path d="M12 9v5l3 2M9 2h6m-3 0v3m7 2 2-2"/>',
+    "history": '<path d="M3 11a9 9 0 1 1 2.8 7.6M3 5.5V11h5.5m3.5-4v5l3.5 2"/>',
+    "calendar": '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-14 5h.2m4.7 0h.2m5 0h.2"/>',
+    "site": '<circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M3 12h18"/>',
+    "voice": '<rect x="8.5" y="2" width="7" height="13" rx="3.5"/><path d="M5 11a7 7 0 1 0 14 0m-7 7v4m-3 0h6"/>',
+    "star": '<path d="m12 2 3.1 6.4L22 9.5l-5 5 .9 7-5.9-3.3-6.1 3.3L7 14.5l-5-5 6.9-1.1z"/>',
+    "stop": '<rect x="5" y="5" width="14" height="14" rx="3"/>',
+    "up": '<path d="M5 12l7-7 7 7m-7-7v15"/>',
+    "down": '<path d="M5 12l7 7 7-7m-7 7V4"/>',
+    "cat": '<path d="M4 10V3l6 4h4l6-4v7c4 8-2 11-8 11s-12-3-8-11ZM8 12v2m8-2v2m-5 2h2"/>',
     "search": '<circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/>',
     "close": '<path d="m6 6 12 12M6 18 18 6"/>',
     "edit": '<path d="m4 15 13-13 5 5L9 20l-7 2zM14 5l5 5"/>',
@@ -88,6 +101,11 @@ _PATHS = {
     "copy": '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V3H3v13h2"/>',
 }
 _TINTS = {
+    "music": ("#B53E69", "#FFEAF1"),
+    "timer": ("#A56212", "#FFF2D8"),
+    "site": ("#315CC7", "#E9F0FF"),
+    "model": ("#6048D9", "#F2EFFF"),
+    "voice": ("#137D67", "#E0F7EE"),
     "folder": ("#A56212", "#FFF2D8"),
     "folder-add": ("#A56212", "#FFF2D8"),
     "apps": ("#315CC7", "#E9F0FF"),
@@ -190,7 +208,7 @@ QPushButton[role="danger"] { color: #B0394D; }
 QPushButton[role="soft"] { background: #F0EDFF; color: #5237C5; border-color: #F0EDFF; }
 QPushButton[role="soft"]:hover { background: #E5E0FF; }
 QPushButton[role="nav"] { text-align: left; background: transparent; border: 1px solid transparent;
-                          font-size: 14px; padding: 10px 12px; }
+                          font-size: 14px; padding: 8px 11px; }
 QPushButton[role="nav"]:hover { background: #EDEDF7; }
 QPushButton[role="nav"]:checked { background: #E8E4FF; color: #4F39C3; font-weight: 600; }
 QToolButton { background: transparent; border: 1px solid transparent; padding: 4px; }
@@ -212,6 +230,17 @@ QCheckBox:disabled { color: #8A8DA0; }
 QListWidget { background: white; border: 1px solid #E6E6EF; border-radius: 10px;
             padding: 5px; outline: 0; }
 QScrollArea { border: none; background: transparent; }
+QListWidget#blocks::item { border-radius: 7px; padding: 7px; margin: 2px; color: #303348; }
+QListWidget#blocks::item:hover { background: #F7F7FA; }
+QListWidget#blocks::item:selected { background: #ECE8FF; color: #523CC7; }
+QTabWidget::pane { border: 1px solid #E8E8F0; border-radius: 9px; top: -1px; }
+QTabBar::tab { background: #F7F7FC; border: 1px solid #E8E8F0; padding: 9px 16px;
+               border-top-left-radius: 8px; border-top-right-radius: 8px; margin-right: 4px; }
+QTabBar::tab:selected { background: #F0EDFF; color: #5237C5; border-color: #DED8FF; }
+QFrame#step { background: #F8F8FC; border-radius: 10px; border: 1px solid #EAEAF1; }
+QFrame#problem { background: #FFF8EE; border-radius: 10px; border: 1px solid #F4E4C8; }
+QLabel[role="accent"] { color: #6048D9; font-size: 13px; font-weight: 600; }
+QDateTimeEdit, QDateEdit, QSpinBox { min-height: 34px; padding-left: 6px; }
 QScrollBar:vertical { width: 9px; background: transparent; margin: 0; }
 QScrollBar::handle:vertical { background: #D8D8E5; border-radius: 4px; min-height: 28px; }
 QScrollBar::handle:vertical:disabled { background: transparent; }

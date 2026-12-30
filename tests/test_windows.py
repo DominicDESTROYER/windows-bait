@@ -135,6 +135,13 @@ def test_real_qt_win32_message_and_registration(qapp, qtbot):
         # No keyboard injection. Check delivery of a synthetic WM_HOTKEY to our own HWND.
         with qtbot.waitSignal(first.activated, timeout=3000):
             assert user.PostMessageW(int(first.winId()), WM_HOTKEY, first.hotkey.key_id, 0)
+        assert not first.shortcuts.sync({"focus": "Ctrl+Alt+Shift+F8"})
+        key_id = next(iter(first.shortcuts.bindings))
+        with qtbot.waitSignal(first.scenario, timeout=3000) as activation:
+            assert user.PostMessageW(int(first.winId()), WM_HOTKEY, key_id, 0)
+        assert activation.args == ["focus"]
+        first.shortcuts.close()
+        assert not first.shortcuts.target(key_id)
         first.hotkey.disable()
         assert second.hotkey.change("Ctrl+Alt+Shift+F9") == "Ctrl+Alt+Shift+F9"
     finally:

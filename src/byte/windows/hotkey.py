@@ -114,3 +114,46 @@ class Hotkey:
             self.backend.release(self.key_id)
             self.active = None
             self.key_id = 0
+
+
+class ScenarioKeys:
+    """Register changes only. A queued WM_HOTKEY cannot activate a replacement binding."""
+
+    def __init__(self, backend: Registration):
+        self.backend = backend
+        self.bindings: dict[int, tuple[str, Combination]] = {}
+        self._counter = 199
+
+    def sync(self, shortcuts: dict[str, str]) -> list[str]:
+        desired = {}
+        conflicts = []
+        for key, text in shortcuts.items():
+            try:
+                desired[key] = parse(text)
+            except ByteError:
+                conflicts.append(text)
+        for key_id, (key, combination) in list(self.bindings.items()):
+            if desired.get(key) != combination:
+                self.backend.release(key_id)
+                del self.bindings[key_id]
+            else:
+                del desired[key]
+        for key, combination in desired.items():
+            if self._counter >= 0xBFFF:
+                conflicts.append(combination.text)
+                continue
+            self._counter += 1
+            if self.backend.register(
+                self._counter, combination.mods | MOD_NOREPEAT, combination.key
+            ):
+                self.bindings[self._counter] = key, combination
+            else:
+                conflicts.append(combination.text)
+        return conflicts
+
+    def target(self, key_id: int) -> str:
+        value = self.bindings.get(key_id)
+        return value[0] if value else ""
+
+    def close(self):
+        self.sync({})
