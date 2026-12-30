@@ -5,11 +5,14 @@ import time
 from datetime import datetime
 
 from PySide6.QtCore import QDateTime, Qt, QTimer
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QCheckBox,
     QDateTimeEdit,
+    QDialog,
     QHeaderView,
     QLineEdit,
+    QPlainTextEdit,
     QSpinBox,
     QTableWidget,
     QTableWidgetItem,
@@ -435,6 +438,63 @@ STATE_LABELS = {
 }
 
 
+class DiagnosticDialog(QDialog):
+    def __init__(self, owner, jobs):
+        super().__init__(owner)
+        self.jobs = jobs
+        self.cancel = threading.Event()
+        self.finished.connect(lambda _result: self.cancel.set())
+        self.setWindowTitle("Байт · Самопроверка")
+        self.resize(665, 420)
+        body = QVBoxLayout(self)
+        body.setSpacing(12)
+        body.setContentsMargins(22, 20, 22, 18)
+        body.addWidget(label("Проверить Байт на этом компьютере", "heading"))
+        body.addWidget(
+            label(
+                "Байт создаст и удалит тестовые файлы во временной папке. Ваши папки и база останутся без изменений. Запуск программ и плеер заменены имитаторами.",
+                "muted",
+                wrap=True,
+            )
+        )
+        self.report = QPlainTextEdit()
+        self.report.setAccessibleName("Результаты самопроверки")
+        self.report.setReadOnly(True)
+        self.report.setPlaceholderText("Здесь появятся результаты семи проверок.")
+        body.addWidget(self.report, 1)
+        actions = horizontal()
+        self.copy = button("Скопировать отчёт", self.clipboard, "soft", "copy")
+        self.copy.setEnabled(False)
+        actions.addWidget(self.copy)
+        actions.addStretch()
+        actions.addWidget(button("Закрыть", self.reject))
+        self.run_button = button("Проверить", self.start, "primary", "shield")
+        actions.addWidget(self.run_button)
+        body.addLayout(actions)
+
+    def clipboard(self):
+        QGuiApplication.clipboard().setText(self.report.toPlainText())
+        self.copy.setText("Скопировано")
+
+    def start(self):
+        from byte.diagnostics import run_checks, summary
+
+        self.copy.setEnabled(False)
+        self.copy.setText("Скопировать отчёт")
+        self.run_button.setEnabled(False)
+        self.report.setPlainText("Проверяю локальные функции…")
+
+        def finish(results):
+            if self.cancel.is_set():
+                return
+            ok = not isinstance(results, ByteError)
+            self.report.setPlainText(summary(results) if ok else "Не удалось выполнить проверку.")
+            self.run_button.setEnabled(True)
+            self.copy.setEnabled(ok)
+
+        self.jobs.run(lambda: run_checks(self.cancel.is_set), finish, finish)
+
+
 class JournalPage(Page):
     def __init__(self, owner):
         super().__init__(owner)
@@ -463,6 +523,7 @@ class JournalPage(Page):
         self.page.addWidget(self.table, 1)
         action = horizontal()
         action.addWidget(button("Обновить", self.refresh, "soft", "refresh"))
+        action.addWidget(button("Самопроверка", self.diagnostics, "", "shield"))
         action.addStretch()
         action.addWidget(button("Очистить историю", self.clear, "danger"))
         self.page.addLayout(action)
@@ -477,6 +538,11 @@ class JournalPage(Page):
             )
         )
         self.refresh()
+
+    def diagnostics(self):
+        dialog = DiagnosticDialog(self, self.jobs)
+        dialog.exec()
+        dialog.deleteLater()
 
     def refresh(self):
         self.history.blockSignals(True)

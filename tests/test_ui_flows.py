@@ -3,7 +3,6 @@
 import time
 
 import pytest
-from player import MemoryVault, Player
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QPushButton
 
@@ -12,6 +11,7 @@ from byte.ai.voice import Recording
 from byte.core.spec import parse_scenario
 from byte.core.templates import STUDY
 from byte.core.types import ByteError, Op, Rights
+from byte.music.simulator import MemoryVault, Player
 from byte.storage.library import Entry, imported
 from byte.ui import runtime
 from byte.ui.editor import Editor, VerifyDialog
@@ -431,3 +431,19 @@ def test_new_player_invalidates_confirmation_then_refreshes_plan(session, qtbot)
     assert p.flow.approved is not stale
     assert p.flow.approved.steps[0].action.service.device == "phone"
     assert not player.controlled and not session.runner.services.alarms.pending()
+
+
+def test_offline_diagnostics_dialog_keeps_current_profile_unchanged(session, root, store, qtbot):
+    from byte.ui.options import DiagnosticDialog
+
+    session.open_settings("journal")
+    dialog = DiagnosticDialog(session.settings, session.jobs)
+    dialog.show()
+    assert not dialog.copy.isEnabled()
+    qtbot.mouseClick(dialog.run_button, CLICK)
+    qtbot.waitUntil(dialog.copy.isEnabled, timeout=15000)
+    assert "7 из 7" in dialog.report.toPlainText()
+    assert not session.runner.journal.rows()
+    assert store.roots() == [root] and not list(root.path.iterdir())
+    dialog.reject()
+    assert dialog.cancel.is_set()

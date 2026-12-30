@@ -3,18 +3,16 @@
 import os
 import sys
 import tempfile
-from datetime import date
 from pathlib import Path
 
 from PySide6.QtCore import QLibraryInfo, QLocale, QStandardPaths, QTranslator
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from byte import __version__
-from byte.core.documents import generate
 from byte.core.executor import Executor
 from byte.core.resources import packaged, prepare_runtime, resource
 from byte.core.templates import REST
-from byte.core.types import ByteError, Creation, Template
+from byte.core.types import ByteError
 from byte.search.indexer import IndexService
 from byte.storage.database import Store
 from byte.storage.library import Entry
@@ -68,18 +66,20 @@ def check_components():
     assert sounddevice.RawInputStream and requests.Session and Path(certifi.where()).is_file()
     assert yandex_music.__version__ == VERSION and YnisonClient and connect
     assert (resource("assets") / "DejaVuSans.ttf").is_file()
-    for extension, signature in (("pdf", b"%PDF"), ("docx", b"PK"), ("xlsx", b"PK")):
-        document = Creation(
-            "Проверка." + extension, Template.TABLE if extension == "xlsx" else Template.NOTE
-        )
-        assert generate(document, date.today())[0].startswith(signature)
     transcriber = Transcriber()
     assert transcriber.available()
     transcriber.decode(b"\0" * 16000, 16000)
 
 
 def smoke_test(app: QApplication) -> int:
+    from byte.diagnostics import run_checks, summary
+
     check_components()
+    diagnostics = run_checks()
+    if sys.stdout:
+        print(summary(diagnostics))
+    if any(row.code != "ok" for row in diagnostics):
+        return 1
     with tempfile.TemporaryDirectory() as work:
         db = Store(Path(work) / "test.sqlite")
         jobs = Jobs(db.close)

@@ -492,6 +492,7 @@ class MusicPage(Page):
             frozenset(),
         )
         self.target.setText("Выбрано · " + name if key else "Устройство не выбрано")
+        self.device.setEnabled(bool(self.current))
         self.pick.setEnabled(bool(self.current))
         for op, widget in self.actions.items():
             widget.setEnabled(op in selected)

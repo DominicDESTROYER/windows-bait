@@ -5,7 +5,6 @@ from types import SimpleNamespace as Obj
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from player import MemoryVault, Player, TestClock
 
 from byte.core.services import Services
 from byte.core.spec import parse_scenario
@@ -13,6 +12,7 @@ from byte.core.types import ActionPlan, ByteError, Op
 from byte.core.workflow import Runner
 from byte.music.hub import MusicHub
 from byte.music.provider import link_for
+from byte.music.simulator import MemoryVault, Player, TestClock
 from byte.music.spotify import (
     ACCOUNTS,
     API,
