@@ -1,211 +1,55 @@
-name: Windows 1.1.0 (manual installation test)
+name: Windows 1.1.0 (manual source archive)
 
-# Disposable VM. This run has no write access to the repository or release.
+# One manual invocation after the tested binaries and a reviewed tag exist.
 on:
   workflow_dispatch:
+    inputs:
+      commit:
+        description: Full, reviewed commit ID of v1.1.0
+        type: string
+        required: true
+      digest:
+        description: Expected SHA-256 of the source archive
+        type: string
+        required: true
 
 permissions:
-  actions: read
+  contents: write
 
 jobs:
-  test-msi:
+  attach-source:
     if: github.repository == 'DominicDESTROYER/windows-bait' && github.ref == 'refs/heads/main'
-    runs-on: windows-2022
-    timeout-minutes: 15
-    env:
-      PYTHONUTF8: "1"
-      QT_QPA_PLATFORM: windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
     steps:
-      - name: Fetch only the three verified Windows packages
-        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
-        with:
-          name: windows-110
-          github-token: ${{ github.token }}
-          run-id: 52970863659
-      - name: Compare exact digests with the draft
-        shell: pwsh
+      - name: Export only the reviewed tag and verify exact source bytes
+        env:
+          EXPECTED_COMMIT: ${{ inputs.commit }}
+          EXPECTED_SHA256: ${{ inputs.digest }}
+          TZ: UTC
         run: |
-          $ErrorActionPreference = 'Stop'
-          $hashes = @'
-          {"ByteAssistant-PyInstaller-x64.zip": "9bb9fd623c5c575e98f4acf7aad147b4faacf1a3a12ef44ba7227b7f16104a54", "ByteAssistant-Setup-x64.msi": "8699e7982b24d1a24f117198e7390e4679ce97ae54f713ad4556082119a27482", "ByteAssistant-win-x64.zip": "f3e36b6588021f09bc389b9712f1175674028346cbe128396dd9efdab8fe9fea"}
-          '@ | ConvertFrom-Json -AsHashtable
-          foreach ($name in $hashes.Keys) {
-            $hash = (Get-FileHash -LiteralPath $name -Algorithm SHA256).Hash
-            if ($hash -ne $hashes[$name]) { throw "Bad digest for $name" }
-            Write-Output "$hash  $name"
-          }
-      - name: Install, check contents and live discovery, then uninstall
-        shell: python
+          set -euo pipefail
+          [[ "$EXPECTED_COMMIT" =~ ^[a-f0-9]{40}$ && "$EXPECTED_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          git -c core.autocrlf=false clone -q --depth 1 --branch v1.1.0 https://github.com/DominicDESTROYER/windows-bait.git source
+          test "$(git -C source rev-parse HEAD)" = "$EXPECTED_COMMIT"
+          git -C source archive --format=zip -0 --prefix=ByteAssistant-source/ -o "$PWD/ByteAssistant-source.zip" HEAD
+          echo "$EXPECTED_SHA256  ByteAssistant-source.zip" | sha256sum -c -
+          unzip -tq ByteAssistant-source.zip
+      - name: Recheck the three release hashes and attach the source and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: DominicDESTROYER/windows-bait
         run: |
-          """Exercise just this project's MSI in a disposable Windows 2022 release VM."""
-
-          import os
-          import sqlite3
-          import subprocess
-          import time
-          import uuid
-          import winreg
-          import zipfile
-          from contextlib import ExitStack, closing
-          from pathlib import Path
-
-          assert os.environ["GITHUB_REPOSITORY"] == "DominicDESTROYER/windows-bait"
-          assert os.environ["RUNNER_ENVIRONMENT"] == "github-hosted"
-          assert os.environ["RUNNER_OS"] == "Windows"
-          assert "GH_TOKEN" not in os.environ
-          base = Path(os.environ["LOCALAPPDATA"])
-          program = base / "Programs/ByteAssistant"
-          profile = base / "ByteAssistant"
-          database = profile / "byte.sqlite3"
-          menu = Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs"
-          shortcut = menu / "Byte Assistant.lnk"
-          exe = program / "ByteAssistant.exe"
-          msi = Path("ByteAssistant-Setup-x64.msi").absolute()
-          assert not profile.exists() and not program.exists() and not shortcut.exists()
-          assert menu.is_dir()
-
-
-          def installer(action):
-              log = Path(f"test-{action}.log").absolute()
-              result = subprocess.run(
-                  ["msiexec.exe", "/" + action, msi, "/qn", "/norestart", "/l*v", log], timeout=250
-              )
-              if result.returncode:
-                  for line in log.read_text(encoding="utf-16", errors="replace").splitlines():
-                      if "Return value 3" in line or " Error " in line:
-                          print(line[:220])
-                  raise SystemExit("MSI status " + str(result.returncode))
-              print("MSI", action, "OK", flush=True)
-
-
-          def check_files():
-              files = {p.relative_to(program).as_posix(): p for p in program.rglob("*") if p.is_file()}
-              with zipfile.ZipFile("ByteAssistant-PyInstaller-x64.zip") as archive:
-                  names = {name.removeprefix("ByteAssistant/"): name for name in archive.namelist()}
-                  assert names.keys() == files.keys(), (
-                      list(files.keys() - names.keys())[:3],
-                      list(names.keys() - files.keys())[:3],
-                  )
-                  for rel, path in files.items():
-                      assert path.read_bytes() == archive.read(names[rel]), rel
-              print(len(files), "installed files match PyInstaller ZIP", flush=True)
-
-
-          def link_script(code, link, target):
-              env = dict(os.environ, TEST_LINK=str(link), TEST_TARGET=str(target))
-              init = "$ErrorActionPreference='Stop';$l=(New-Object -ComObject WScript.Shell).CreateShortcut($env:TEST_LINK);"
-              subprocess.run(
-                  ["powershell.exe", "-NonInteractive", "-NoProfile", "-Command", init + code],
-                  env=env,
-                  check=True,
-                  timeout=30,
-              )
-
-
-          def add_shortcut(link, target):
-              # Exercise Unicode names via IShellLinkW, independently of the runner's ANSI code page.
-              with zipfile.ZipFile("ByteAssistant-win-x64.zip") as archive:
-                  archive.extractall("portable")
-              runtime = Path("portable/ByteAssistant/runtime/python.exe").absolute()
-              code = """
-          import sys, pythoncom
-          from win32com.shell import shell
-          obj = pythoncom.CoCreateInstance(shell.CLSID_ShellLink, None, pythoncom.CLSCTX_INPROC_SERVER, shell.IID_IShellLink)
-          obj.SetPath(sys.argv[2])
-          obj.QueryInterface(pythoncom.IID_IPersistFile).Save(sys.argv[1], True)
-          """
-              subprocess.run([runtime, "-I", "-B", "-c", code, link, target], check=True, timeout=40)
-              assert link.is_file()
-
-
-          def wait(proc, test):
-              start = time.monotonic()
-              while time.monotonic() - start < 32:
-                  assert proc.poll() is None, proc.returncode
-                  try:
-                      if database.is_file() and test():
-                          return round(time.monotonic() - start, 3)
-                  except sqlite3.OperationalError:
-                      pass
-                  time.sleep(0.1)
-              raise TimeoutError("Expected native application event within 32 seconds")
-
-
-          def query(sql, args=()):
-              with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True, timeout=1.5)) as db:
-                  return db.execute(sql, args).fetchall()
-
-
-          def check_discovery():
-              temp = Path.cwd() / "Новые программы"
-              temp.mkdir()
-              app = temp / "Ежедневник.exe"
-              other = temp / "PortableDemo.exe"
-              app.touch()
-              other.touch()
-              token = uuid.uuid4().hex
-              link = menu / f"Байт Тест {token}.lnk"
-              key = "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\" + token + ".exe"
-              assert not link.exists()
-              columns = "SELECT approved,source FROM apps WHERE path=? COLLATE NOCASE"
-              with ExitStack() as stack:
-                  proc = subprocess.Popen([exe], cwd=program)
-                  try:
-                      wait(
-                          proc,
-                          lambda: query("PRAGMA user_version") == [(3,)]
-                          and query("SELECT count(*) FROM apps")[0][0] > 0,
-                      )
-                      time.sleep(4)
-                      assert query("SELECT COUNT(*) FROM roots") == [(0,)]
-                      stack.callback(link.unlink, missing_ok=True)
-                      add_shortcut(link, app)
-                      seconds = wait(proc, lambda: query(columns, (str(app),)) == [(0, "Меню «Пуск»")])
-                      print("Detected a new shortcut without trust or restart", seconds, "s", flush=True)
-                      time.sleep(3)
-                      with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key) as k:
-                          stack.callback(winreg.DeleteKey, winreg.HKEY_CURRENT_USER, key)
-                          winreg.SetValueEx(k, None, 0, winreg.REG_SZ, str(other))
-                      seconds = wait(proc, lambda: query(columns, (str(other),)) == [(0, "Реестр")])
-                      print(
-                          "Detected new App Paths registration without trust or restart",
-                          seconds,
-                          "s",
-                          flush=True,
-                      )
-                      assert query("SELECT COUNT(*) FROM voice_memory") == [(0,)]
-                      subprocess.run([exe], cwd=program, check=True, timeout=15)
-                      assert proc.poll() is None
-                      print("Single instance check passed", flush=True)
-                  finally:
-                      if proc.poll() is None:
-                          proc.terminate()
-                          proc.wait(timeout=15)
-              assert not link.exists() and database.is_file()
-              assert query("PRAGMA integrity_check") == [("ok",)]
-              assert query("PRAGMA foreign_key_check") == []
-
-
-          installer("i")
-          try:
-              check_files()
-              assert shortcut.is_file()
-              link_script(
-                  "if (($l.TargetPath -ne $env:TEST_TARGET) -or $l.Arguments) {throw 'Unexpected shortcut target or arguments'}",
-                  shortcut,
-                  exe,
-              )
-              subprocess.run([exe, "--check"], cwd=program, check=True, timeout=150)
-              print("Start Menu shortcut, installed diagnostics and voice model verified", flush=True)
-              check_discovery()
-              check_files()
-              marker = profile / "preserve.txt"
-              marker.write_bytes(b"preserve")
-          finally:
-              installer("x")
-          assert not shortcut.exists()
-          assert not [p for p in program.rglob("*") if p.is_file()]
-          assert marker.read_bytes() == b"preserve"
-          assert query("PRAGMA integrity_check") == [("ok",)]
-          assert query("PRAGMA user_version") == [(3,)]
-          print("Uninstalled with no remaining application files or shortcut, database and marker intact")
+          set -euo pipefail
+          gh api "repos/$GH_REPO/releases/505373832" > draft.json
+          jq -e '.draft and .tag_name == "v1.1.0" and (.assets | length) == 3 and all(.assets[]; .state=="uploaded")' draft.json >/dev/null
+          jq -r '.assets | sort_by(.name)[] | [(.digest | ltrimstr("sha256:")), .name] | join("  ")' draft.json > from-release.txt
+          cat > SHA256SUMS.txt <<'VERIFIED'
+          9bb9fd623c5c575e98f4acf7aad147b4faacf1a3a12ef44ba7227b7f16104a54  ByteAssistant-PyInstaller-x64.zip
+          8699e7982b24d1a24f117198e7390e4679ce97ae54f713ad4556082119a27482  ByteAssistant-Setup-x64.msi
+          f3e36b6588021f09bc389b9712f1175674028346cbe128396dd9efdab8fe9fea  ByteAssistant-win-x64.zip
+          VERIFIED
+          diff -u SHA256SUMS.txt from-release.txt
+          sha256sum ByteAssistant-source.zip >> SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release upload v1.1.0 ByteAssistant-source.zip SHA256SUMS.txt
