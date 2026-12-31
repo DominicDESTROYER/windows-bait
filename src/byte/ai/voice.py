@@ -150,7 +150,7 @@ class Transcriber:
             (self.path / f).is_file() for f in ("am/final.mdl", "graph/HCLr.fst", "conf/model.conf")
         )
 
-    def decode(self, pcm, rate, *, cancelled=lambda: False):
+    def decode(self, pcm, rate, *, cancelled=lambda: False, hints=None):
         if not self.available():
             raise ByteError(
                 "voice_model",
@@ -167,7 +167,11 @@ class Transcriber:
                 if self._model is None:
                     vosk.SetLogLevel(-1)
                     self._model = vosk.Model(_native_path(self.path))
-                options = [json.dumps(COMMANDS, ensure_ascii=False)] if self.commands else []
+                options = []
+                if self.commands:
+                    extra = hints.grammar(self._model) if hints is not None else ()
+                    phrases = list(dict.fromkeys((*COMMANDS, *extra)))
+                    options.append(json.dumps(phrases, ensure_ascii=False))
                 recognizer = vosk.KaldiRecognizer(self._model, rate, *options)
                 chunks = []
                 for i in range(0, len(pcm), 8000):

@@ -4,9 +4,9 @@ import re
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
-from byte.ai.model import NEGATIVE, UNSUPPORTED
 from byte.ai.rules import Planner, Suggestions, unquote
 from byte.core.context import Context
+from byte.core.phrases import NEGATIVE, UNSUPPORTED
 from byte.core.spec import Scenario, parse_scenario
 from byte.core.templates import CODING, STUDY, TEMPLATES
 from byte.core.types import ActionPlan, ByteError, Op, Template
@@ -14,7 +14,7 @@ from byte.music.provider import NAMES, Item
 from byte.search.query import name_forms
 from byte.search.text import alias_key, norm
 from byte.storage.library import Entry, Library, identifier, local_ref
-from byte.windows.catalog import source_editor
+from byte.windows.catalog import match_apps, source_editor
 
 PARTS = re.compile(
     r"(?:\s*[,;?!\.]\s*(?:(?:и|затем|потом|давай|после этого)\s+)?|"
@@ -509,9 +509,17 @@ class Router:
             return alarm
         name = self.store.get("music.default", "yandex")
         music = music_intent(text, name if name in NAMES else "yandex")
-        if music:
-            return music
         key = norm(text)
+        if music:
+            # "Запусти Альбом" may be the exact name of a local app. Only yield
+            # an incomplete music prompt, never override a specific music request.
+            if (
+                music.kind == "message"
+                and key.startswith("запусти ")
+                and match_apps(self.store, key.removeprefix("запусти "))[0]
+            ):
+                return None
+            return music
         site = re.fullmatch(r"(?:открой|перейди на)(?: сайт)? (.+)", key)
         if site:
             options = []

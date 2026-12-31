@@ -49,7 +49,7 @@ PHRASES = (
 )
 
 
-def prepare():
+def prepare(phrases=PHRASES, folder=FOLDER):
     """Requires the optional espeakng-loader package only for fixture preparation."""
     import espeakng_loader as loader
 
@@ -68,8 +68,8 @@ def prepare():
 
     lib.espeak_SetSynthCallback(callback)
     lib.espeak_SetParameter(1, 145, 0)
-    FOLDER.mkdir(parents=True, exist_ok=True)
-    for i, phrase in enumerate(PHRASES):
+    folder.mkdir(parents=True, exist_ok=True)
+    for i, phrase in enumerate(phrases):
         samples.clear()
         text = phrase.encode("utf-8")
         if lib.espeak_Synth(text, len(text) + 1, 0, 1, 0, 1, None, None) != 0:
@@ -79,7 +79,7 @@ def prepare():
         with wave.open(data, "wb") as file:
             file.setparams((1, 2, rate, 0, "NONE", "not compressed"))
             file.writeframes(b"".join(samples))
-        target = FOLDER / f"rus-{i:02}.wav"
+        target = folder / f"rus-{i:02}.wav"
         if target.is_file() and target.read_bytes() == data.getvalue():
             continue
         with target.open("xb") as file:

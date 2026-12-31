@@ -448,8 +448,9 @@ class Store:
             )
             return True
 
-    def apps(self) -> list[App]:
-        return [app_from(row) for row in self.db.execute("SELECT * FROM apps ORDER BY name,id")]
+    def apps(self, *, recent_first: bool = False) -> list[App]:
+        order = "rowid DESC" if recent_first else "name,id"
+        return [app_from(row) for row in self.db.execute("SELECT * FROM apps ORDER BY " + order)]
 
     def app(self, key: str) -> App:
         row = self.db.execute("SELECT * FROM apps WHERE id=?", (key,)).fetchone()

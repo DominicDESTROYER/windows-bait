@@ -8,6 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
+from byte.core.phrases import NEGATIVE, UNSUPPORTED
 from byte.core.spec import UNSAFE_TEXT, Scenario, parse_scenario, read_json
 from byte.core.types import ByteError
 from byte.search.text import norm, words
@@ -20,13 +21,6 @@ REF_OPS = {
     "app.launch": "app",
     "site.open": "site",
 }
-NEGATIVE = re.compile(
-    r"\b(?:не|нет|нельзя|никогда|запрещаю|отмени|отказываюсь|без|отмена|передумал)\b", re.I
-)
-UNSUPPORTED = re.compile(
-    r"\b(?:удал\w*|замени\w*|перезапиш\w*|установ\w*|выполни\w*|отправ\w*|командн\w+\s+строк\w*|терминал\w*|powershell|cmd|форматир\w*|сотри|снеси|деинстал\w*)\b",
-    re.I,
-)
 ACTIVATE = re.compile(
     r"\b(?:откр\w*|запус\w*|включ\w*|перей\w*|покаж\w*|пора|давай|хочу|можешь|помоги|поработа\w*|пописать|кодить|нуж\w+)\b",
     re.I,
