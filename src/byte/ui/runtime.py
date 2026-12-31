@@ -24,6 +24,7 @@ from byte.ui.palette import Palette
 from byte.ui.settings import Settings
 from byte.ui.theme import app_icon, icon
 from byte.windows.catalog import discover
+from byte.windows.catalog_watch import CatalogMonitor
 from byte.windows.hotkey import (
     WM_HOTKEY,
     WM_WTSSESSION_CHANGE,
@@ -122,12 +123,21 @@ class NativeHost(QWidget):
 
 
 class Runtime(QObject):
+    catalogue_changed = Signal()
+
     def __init__(self, app: QApplication, store: Store):
         super().__init__(app)
         self.app, self.store = app, store
         app.setQuitOnLastWindowClosed(False)
         self._stop = threading.Event()
         self._scan_cancel = threading.Event()
+        self._scan_running = self._scan_again = False
+        self.catalog_monitor = CatalogMonitor(self.catalogue_changed.emit)
+        self.catalog_delay = QTimer(self)
+        self.catalog_delay.setSingleShot(True)
+        self.catalog_delay.setInterval(1100)
+        self.catalog_delay.timeout.connect(self._auto_scan)
+        self.catalogue_changed.connect(self._catalog_event)
         self._locked = self._resetting = False
         self._refresh_player_plan = False
         self._last_tick = 0.0
@@ -171,6 +181,7 @@ class Runtime(QObject):
         self.settings.reset_requested.connect(self.reset_data)
         self.settings.finished.connect(self._settings_closed)
         self.settings.discover.connect(self.scan_apps)
+        self.settings.watch_apps.connect(self._watch_apps)
         self.settings.shortcut.connect(self.sync)
         self.jobs.indexed.connect(self._indexed)
         self._tray()
@@ -233,6 +244,7 @@ class Runtime(QObject):
                 key_error = True
         self.sync()
         self.index.start()
+        self._watch_apps()
         self.scan_apps()
         self.tick()
         self.clock.start()
@@ -250,20 +262,60 @@ class Runtime(QObject):
                 lambda: self.open_settings("journal"),
             )
 
-    def scan_apps(self):
-        if not self.settings.scan_button.isEnabled():
+    def _watch_apps(self):
+        if self.store.get("apps.watch", "1") == "1" and not self._resetting:
+            self.catalog_monitor.start()
+        else:
+            self.catalog_delay.stop()
+            self.catalog_monitor.close()
+
+    def _catalog_event(self):
+        if self._stop.is_set() or self._locked or self._resetting:
             return
+        # Group installer bursts, without postponing a scan indefinitely.
+        if self.store.get("apps.watch", "1") == "1" and not self.catalog_delay.isActive():
+            self.catalog_delay.start()
+
+    def _auto_scan(self):
+        if not self._stop.is_set() and self.store.get("apps.watch", "1") == "1":
+            self.scan_apps()
+
+    def scan_apps(self):
+        if self._stop.is_set() or self._locked or self._resetting:
+            return
+        if self._scan_running:
+            self._scan_again = True
+            return
+        self._scan_running = True
+        self._scan_again = False
         self.settings.scan_button.setEnabled(False)
         self.settings.app_empty.setText("Проверяю меню «Пуск» и реестр…")
 
         def finished(value):
+            if stop is not self._scan_cancel or stop.is_set():
+                return
+            self._scan_running = False
             self.settings.scan_button.setEnabled(True)
             self.settings.app_empty.setText(
                 "Программа не найдена. Укажите установленный EXE вручную."
                 if not isinstance(value, ByteError)
                 else "Не удалось обновить каталог. Укажите EXE вручную."
             )
-            self.settings.refresh_apps()
+            if isinstance(value, int) and value:
+                self.settings.refresh_apps()
+                if self.settings.stack.currentIndex() == 0:
+                    self.settings.select("welcome")
+                p = self.palette
+                if (
+                    p.isVisible()
+                    and p.mode == "suggestions"
+                    and not p.view.items
+                    and p.view.action == "apps"
+                    and not p._busy
+                ):
+                    p.retry_query()
+            if self._scan_again:
+                self.scan_apps()
 
         stop = self._scan_cancel
         self.jobs.run(lambda: discover(self.store, stop.is_set), finished, finished)
@@ -402,6 +454,7 @@ class Runtime(QObject):
         self.resume()
 
     def resume(self):
+        self._catalog_event()
         self._last_tick = 0
         self.tick()
 
@@ -511,6 +564,7 @@ class Runtime(QObject):
         self.settings.data_hint.setText("Отключаю аккаунты и очищаю данные…")
         self.settings.model_page.cancel.set()
         self._scan_cancel.set()
+        self._watch_apps()
         self.index.pause(True)
         self.runner.stop()
         self.palette.clear_context()
@@ -537,6 +591,7 @@ class Runtime(QObject):
             self._resetting = False
             self.settings.setEnabled(True)
             self._scan_cancel = threading.Event()
+            self._scan_running = self._scan_again = False
             music.matrix.clear()
             music.busy(False)
             music.closed = threading.Event()
@@ -550,6 +605,7 @@ class Runtime(QObject):
             if self.host.registration.supported:
                 self.settings.apply_key()
             self.sync()
+            self._watch_apps()
             self.scan_apps()
             self.settings.select("welcome")
             if value:
@@ -568,6 +624,8 @@ class Runtime(QObject):
             return
         self._stop.set()
         self._scan_cancel.set()
+        self.catalog_delay.stop()
+        self.catalog_monitor.close()
         self.clock.stop()
         self.clear_notices()
         self.runner.stop()

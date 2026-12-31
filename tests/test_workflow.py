@@ -111,7 +111,7 @@ def test_migrate_v1_and_reset_does_not_touch_real_files(tmp_path):
     db.commit()
     db.close()
     store = Store(p)
-    assert store.get("paused") == "1" and store.db.execute("PRAGMA user_version").fetchone()[0] == 2
+    assert store.get("paused") == "1" and store.db.execute("PRAGMA user_version").fetchone()[0] == 3
     folder = tmp_path / "Docs"
     folder.mkdir()
     root = store.add_root(folder)

@@ -3,7 +3,7 @@
 import os
 import re
 import stat
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from uuid import uuid4
 
@@ -141,41 +141,60 @@ def target_from_string(value: str, arguments: str = "") -> Path | None:
     return path
 
 
-def _registry() -> Iterator[tuple[str, Path, str]]:
+APP_PATHS = r"Software\Microsoft\Windows\CurrentVersion\App Paths"
+
+
+def registry_views():
     import winreg
 
-    base = r"Software\Microsoft\Windows\CurrentVersion\App Paths"
     for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
         for view in (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY):
-            try:
-                with winreg.OpenKey(hive, base, 0, winreg.KEY_READ | view) as paths:
-                    for idx in range(winreg.QueryInfoKey(paths)[0]):
-                        try:
-                            entry = winreg.EnumKey(paths, idx)
-                            with winreg.OpenKey(paths, entry, 0, winreg.KEY_READ | view) as key:
-                                value, kind = winreg.QueryValueEx(key, None)
-                                if kind in (winreg.REG_SZ, winreg.REG_EXPAND_SZ):
-                                    path = target_from_string(value)
-                                    if path:
-                                        yield path.stem, path, "Реестр"
-                        except OSError:
-                            continue
-            except OSError:
-                continue
+            yield hive, view
+
+
+def _registry(cancelled: Callable[[], bool]) -> Iterator[tuple[str, Path, str]]:
+    import winreg
+
+    for hive, view in registry_views():
+        try:
+            with winreg.OpenKey(hive, APP_PATHS, 0, winreg.KEY_READ | view) as paths:
+                for idx in range(winreg.QueryInfoKey(paths)[0]):
+                    if cancelled():
+                        return
+                    try:
+                        entry = winreg.EnumKey(paths, idx)
+                        with winreg.OpenKey(paths, entry, 0, winreg.KEY_READ | view) as key:
+                            value, kind = winreg.QueryValueEx(key, None)
+                            if kind in (winreg.REG_SZ, winreg.REG_EXPAND_SZ):
+                                path = target_from_string(value)
+                                if path:
+                                    yield path.stem, path, "Реестр"
+                    except (OSError, ValueError):
+                        continue
+        except OSError:
+            continue
+
+
+def start_folders() -> Iterator[Path]:
+    import pythoncom
+    from win32com.shell import shell, shellcon
+
+    for csidl in (shellcon.CSIDL_PROGRAMS, shellcon.CSIDL_COMMON_PROGRAMS):
+        try:
+            folder = Path(shell.SHGetFolderPath(0, csidl, 0, 0))
+            local_path(folder)
+            yield folder
+        except (ByteError, OSError, pythoncom.com_error):
+            continue
 
 
 def _shortcuts(cancelled: Callable[[], bool]) -> Iterator[tuple[str, Path, str]]:
     import pythoncom
-    from win32com.shell import shell, shellcon
+    from win32com.shell import shell
 
     pythoncom.CoInitialize()
     try:
-        for csidl in (shellcon.CSIDL_PROGRAMS, shellcon.CSIDL_COMMON_PROGRAMS):
-            try:
-                folder = Path(shell.SHGetFolderPath(0, csidl, 0, 0))
-                local_path(folder)
-            except (ByteError, OSError, pythoncom.com_error):
-                continue
+        for folder in start_folders():
             pending = [folder]
             while pending and not cancelled():
                 parent = pending.pop()
@@ -222,9 +241,17 @@ def _shortcuts(cancelled: Callable[[], bool]) -> Iterator[tuple[str, Path, str]]
 def discover(store: Store, cancelled: Callable[[], bool] = lambda: False) -> int:
     if os.name != "nt":
         return 0
+    return ingest(store, (_shortcuts(cancelled), _registry(cancelled)), cancelled)
+
+
+def ingest(
+    store: Store,
+    sources: Iterable[Iterable[tuple[str, Path, str]]],
+    cancelled: Callable[[], bool] = lambda: False,
+) -> int:
     known = {str(app.path).casefold() for app in store.apps()}
     count = 0
-    for candidates in (_shortcuts(cancelled), _registry()):
+    for candidates in sources:
         for name, path, source in candidates:
             if cancelled():
                 return count
@@ -235,8 +262,7 @@ def discover(store: Store, cancelled: Callable[[], bool] = lambda: False) -> int
                 app = inspect_app(path, name, source=source)
             except (ByteError, OSError, ValueError):
                 continue
-            store.save_app(app)
-            count += 1
+            count += int(store.register_discovery(app, cancelled))
             known.add(key)
     return count
 

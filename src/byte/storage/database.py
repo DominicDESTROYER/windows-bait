@@ -1,5 +1,6 @@
 """One SQLite connection per thread. WAL readers never wait for a directory walk."""
 
+import hashlib
 import json
 import sqlite3
 import threading
@@ -102,6 +103,19 @@ PRAGMA user_version=2;
 COMMIT;
 """
 
+_MIGRATE_V3 = """
+BEGIN IMMEDIATE;
+CREATE TABLE hidden_apps(path_hash TEXT PRIMARY KEY) WITHOUT ROWID;
+CREATE TABLE voice_memory(
+ id INTEGER PRIMARY KEY CHECK (id=1), content BLOB NOT NULL);
+PRAGMA user_version=3;
+COMMIT;
+"""
+
+
+def _app_hash(key: str) -> str:
+    return hashlib.sha256(key.casefold().encode("utf-8")).hexdigest()
+
 
 @dataclass(frozen=True, slots=True)
 class IndexState:
@@ -198,7 +212,10 @@ class Store:
             version = 1
         if version == 1:
             self.db.executescript(_MIGRATE_V2)
-        elif version != 2:
+            version = 2
+        if version == 2:
+            self.db.executescript(_MIGRATE_V3)
+        elif version != 3:
             raise ByteError("schema", "Для этой базы нужна более новая версия Байта.")
 
     @property
@@ -270,6 +287,8 @@ class Store:
                 "timers",
                 "roots",
                 "apps",
+                "hidden_apps",
+                "voice_memory",
                 "sites",
                 "playlists",
                 "settings",
@@ -438,12 +457,28 @@ class Store:
             raise ByteError("app", "Укажите программу заново в разделе «Программы».")
         return app_from(row)
 
+    def register_discovery(self, app: App, cancelled) -> bool:
+        """Re-check preferences under the same lock as a concurrent removal/reset."""
+        if app.approved:
+            raise ValueError("Discovery cannot approve an app")
+        with self.lock:
+            if (
+                cancelled()
+                or self.db.execute(
+                    "SELECT 1 FROM hidden_apps WHERE path_hash=?", (_app_hash(str(app.path)),)
+                ).fetchone()
+            ):
+                return False
+            return self.save_app(app).id == app.id
+
     def save_app(self, app: App) -> App:
         key = str(app.path).casefold()
         with self.write() as db:
             old = db.execute("SELECT * FROM apps WHERE path_key=?", (key,)).fetchone()
             if old and not app.approved:
                 return app_from(old)  # discovery can never replace an approved target
+            if app.approved:
+                db.execute("DELETE FROM hidden_apps WHERE path_hash=?", (_app_hash(key),))
             app_id = old["id"] if old else app.id
             db.execute(
                 """INSERT INTO apps(id,name,path,path_key,identity,size,mtime_ns,approved,source)
@@ -468,7 +503,17 @@ class Store:
         with self.write() as db:
             if db.execute("SELECT 1 FROM projects WHERE app_id=?", (key,)).fetchone():
                 raise ByteError("in_use", "Сначала измените редактор в привязанных проектах.")
-            db.execute("DELETE FROM apps WHERE id=?", (key,))
+            row = db.execute("SELECT path_key FROM apps WHERE id=?", (key,)).fetchone()
+            if row:
+                db.execute("INSERT OR IGNORE INTO hidden_apps VALUES (?)", (_app_hash(row[0]),))
+                db.execute("DELETE FROM apps WHERE id=?", (key,))
+
+    def hidden_apps(self) -> int:
+        return self.db.execute("SELECT COUNT(*) FROM hidden_apps").fetchone()[0]
+
+    def restore_apps(self) -> None:
+        with self.write() as db:
+            db.execute("DELETE FROM hidden_apps")
 
     def aliases(self) -> dict[str, str]:
         return dict(self.db.execute("SELECT phrase,app_id FROM aliases ORDER BY phrase"))

@@ -529,3 +529,67 @@ def test_voice_missing_negation_never_executes_on_parse(
     qtbot.keyClick(p.command, ENTER)
     qtbot.waitUntil(lambda: p.mode not in {"loading", "checking", "waiting"})
     assert not launcher.calls and not p.flow.approved
+
+
+def test_live_app_event_updates_query_without_running(
+    session, qtbot, tmp_path, launcher, monkeypatch
+):
+    from byte.windows.catalog import ingest
+
+    p = session.palette
+    settings = session.settings
+    qtbot.waitUntil(lambda: not session._scan_running)
+    session.catalog_delay.setInterval(30)
+    path = tmp_path / "Планер.exe"
+    path.touch()
+    calls = []
+
+    def scan(store, cancelled):
+        calls.append(1)
+        return ingest(store, [[("Планер", path, "Меню «Пуск»")]], cancelled)
+
+    monkeypatch.setattr(runtime, "discover", scan)
+    p.command.setText("Запусти планер")
+    qtbot.waitUntil(lambda: p.mode == "suggestions")
+    assert not p.view.items
+    for _ in range(8):
+        session.catalogue_changed.emit()
+    qtbot.waitUntil(lambda: p.mode == "suggestions" and bool(p.view.items))
+    assert len(calls) == 1 and settings.apps.count() == 1 and not launcher.calls
+    assert not p.view.items[0].plan.app.approved
+    qtbot.keyClick(p.command, ENTER)
+    assert p.mode == "approval" and not launcher.calls
+    settings.monitor_apps.setChecked(False)
+    session.catalogue_changed.emit()
+    assert not session.catalog_delay.isActive()
+    settings.monitor_apps.setChecked(True)
+    qtbot.waitUntil(lambda: len(calls) == 2 and not session._scan_running)
+    assert p.mode == "approval" and not launcher.calls
+
+
+def test_changes_during_scan_run_one_followup(session, qtbot, monkeypatch):
+    import threading
+
+    enter = threading.Event()
+    resume = threading.Event()
+    calls = []
+
+    def slow(*args):
+        calls.append(1)
+        if len(calls) == 1:
+            enter.set()
+            assert resume.wait(4)
+        return 0
+
+    qtbot.waitUntil(lambda: not session._scan_running)
+    monkeypatch.setattr(runtime, "discover", slow)
+    session.scan_apps()
+    try:
+        qtbot.waitUntil(enter.is_set)
+        for _ in range(6):
+            session.scan_apps()
+        assert len(calls) == 1
+    finally:
+        resume.set()
+    qtbot.waitUntil(lambda: len(calls) == 2 and not session._scan_running)
+    assert session.settings.scan_button.isEnabled()

@@ -53,6 +53,7 @@ class Settings(QDialog):
     changed = Signal()
     request = Signal(object)
     discover = Signal()
+    watch_apps = Signal()
     shortcut = Signal()
     quit_requested = Signal()
     scenario = Signal(object)
@@ -496,6 +497,17 @@ class Settings(QDialog):
         self.scan_button = tool("refresh", "Проверить меню «Пуск» и реестр", self.discover.emit)
         controls.addWidget(self.scan_button)
         page.addLayout(controls)
+        follow = horizontal()
+        self.monitor_apps = QCheckBox("Подхватывать новые программы")
+        self.monitor_apps.setToolTip("Следить за меню «Пуск» и реестром, пока Байт работает")
+        self.monitor_apps.setChecked(self.store.get("apps.watch", "1") == "1")
+        self.monitor_apps.toggled.connect(self._toggle_watch)
+        follow.addWidget(self.monitor_apps)
+        follow.addStretch()
+        self.restore_hidden = button("Вернуть скрытые", self._restore_hidden)
+        self.restore_hidden.hide()
+        follow.addWidget(self.restore_hidden)
+        page.addLayout(follow)
         self.apps = inventory("Каталог программ")
         self.apps.currentRowChanged.connect(self._app_info)
         self.apps.itemDoubleClicked.connect(lambda _: self.launch_app())
@@ -535,6 +547,12 @@ class Settings(QDialog):
         page.addWidget(self.app_actions)
 
     def refresh_apps(self, preferred: str = ""):
+        self.monitor_apps.blockSignals(True)
+        self.monitor_apps.setChecked(self.store.get("apps.watch", "1") == "1")
+        self.monitor_apps.blockSignals(False)
+        hidden = self.store.hidden_apps()
+        self.restore_hidden.setVisible(bool(hidden))
+        self.restore_hidden.setText(f"Вернуть скрытые · {hidden}")
         key = norm(self.app_filter.text())
         aliases = self.store.aliases()
         apps = sorted(self.store.apps(), key=lambda a: (not a.approved, norm(a.name)))
@@ -550,6 +568,17 @@ class Settings(QDialog):
         self.app_panel.setVisible(bool(entries))
         self.app_actions.setVisible(bool(entries))
         self._app_info()
+
+    def _toggle_watch(self, checked):
+        self.store.put("apps.watch", str(int(checked)))
+        self.watch_apps.emit()
+        if checked:
+            self.discover.emit()
+
+    def _restore_hidden(self):
+        self.store.restore_apps()
+        self.refresh_apps()
+        self.discover.emit()
 
     def _app_info(self):
         key = selection(self.apps)
@@ -615,8 +644,8 @@ class Settings(QDialog):
         if key and ask(
             self,
             "Убрать программу и её псевдонимы?",
-            "Программа останется на диске. При следующем поиске она может появиться снова "
-            "без подтверждения пути.",
+            "Программа останется на диске. Байт скроет её при следующих проверках. "
+            "Вернуть её можно через «Указать EXE» или «Вернуть скрытые».",
             "Убрать",
         ):
             try:
