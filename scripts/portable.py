@@ -37,6 +37,7 @@ WIN_FILES = {
     "win32/_win32sysloader.pyd",
     "win32/win32api.pyd",
     "win32/win32cred.pyd",
+    "win32/win32crypt.pyd",
     "win32/lib/pywintypes.py",
     "win32/lib/win32con.py",
     "win32/lib/win32timezone.py",

@@ -36,6 +36,7 @@ def freeze(work: Path, *, offline=False) -> Path:
             f"--distpath={folder.parent}",
             "--hidden-import=win32timezone",
             "--hidden-import=win32cred",
+            "--hidden-import=win32crypt",
             "--hidden-import=_cffi_backend",
             "--collect-binaries=vosk",
             "--collect-data=certifi",

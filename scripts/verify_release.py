@@ -114,6 +114,7 @@ def verify(variant):
             "libportaudio64bit.dll",
             "libvosk.dll",
             "win32cred.pyd",
+            "win32crypt.pyd",
             "certifi/cacert.pem",
             "yandex_music/__init__.py",
             "qwindows.dll",

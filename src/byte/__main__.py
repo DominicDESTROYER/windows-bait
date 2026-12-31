@@ -42,6 +42,7 @@ def check_components():
     if os.name == "nt":
         import pythoncom
         import win32cred
+        import win32crypt
         import win32timezone
         from win32com.shell import shell
 
@@ -50,6 +51,8 @@ def check_components():
             and pythoncom.IID_IPersistFile
             and win32timezone.TimeZoneInfo
             and win32cred.CredRead
+            and win32crypt.CryptProtectData
+            and win32crypt.CryptUnprotectData
         )
     if packaged() is None:
         return
