@@ -22,9 +22,9 @@ def test_self_check_runs_in_an_empty_profile_without_external_actions(tmp_path, 
         for method in methods:
             monkeypatch.setattr(cls, method, external)
     results = diagnostics.run_checks()
-    assert len(results) == 7 and all(row.code == "ok" for row in results)
+    assert len(results) == 8 and all(row.code == "ok" for row in results)
     output = diagnostics.summary(results)
-    assert "7 из 7" in output and "Имитаторы" in output
+    assert "8 из 8" in output and "Имитаторы" in output
     assert str(tmp_path) not in output and "Идеи" not in output
     assert not list(tmp_path.iterdir()) and not attempted
 

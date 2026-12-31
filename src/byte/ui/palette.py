@@ -1,5 +1,6 @@
 """A single, keyboard-first window. All effects go through Executor."""
 
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -339,7 +340,7 @@ class Palette(QWidget):
         self.flow.editing()
         self.flow.abort_voice()
         self.flow.study = False
-        self.flow.voice_text = False
+        self.flow.clear_voice()
         self.command.blockSignals(True)
         self.command.clear()
         self.command.blockSignals(False)
@@ -418,6 +419,7 @@ class Palette(QWidget):
         self._footer("Перейти")
 
     def prefill(self, text: str):
+        self.flow.clear_voice()
         self.command.setReadOnly(False)
         self.command.setText(text)
         self.command.setFocus()
@@ -428,6 +430,8 @@ class Palette(QWidget):
         self._invalidate()
         self.executor.cancel()
         self.flow.editing()
+        if self.flow.review_edit(text):
+            return
         if not text.strip():
             self.home()
             return
@@ -475,7 +479,12 @@ class Palette(QWidget):
                 self.flow.show(view)
             else:
                 self.show_view(view)
-            if submit:
+            # Parsing an unknown utterance must leave the text in place. Opening
+            # settings here would discard the user's opportunity to correct it.
+            empty_voice = self.flow.voice_text and (
+                view.kind == "message" if isinstance(view, Intent) else not view.items
+            )
+            if submit and not empty_voice:
                 self._enter()
 
         def failed(exc: ByteError):
@@ -578,6 +587,11 @@ class Palette(QWidget):
 
     def _choose(self, choice: Choice):
         remember = choice.remember if self.remember and self.remember.isChecked() else ""
+        if self.flow.voice_text and remember:
+            # Explicit aliases belong to the catalog. Keep this decision separate
+            # from the per-utterance permission to remember a transcript.
+            self._approval(choice.plan, remember)
+            return
         if (
             self.flow.voice_text
             and choice.plan.op not in CREATION
@@ -636,16 +650,24 @@ class Palette(QWidget):
         app = plan.app
         assert app
         self._stage("approval")
-        self._message(
-            "apps",
-            f"Доверять программе «{app.name}»?",
-            "Проверьте полный путь. Байт не проверяет издателя. Подтверждение сохранится на этом ПК.",
+        title = f"Запустить «{app.name}»?" if app.approved else f"Доверять программе «{app.name}»?"
+        note = (
+            ""
+            if app.approved
+            else (
+                "Проверьте полный путь. Байт не проверяет издателя. Подтверждение сохранится на этом ПК."
+            )
         )
+        if remember:
+            note = (
+                note + f" После запуска Байт запомнит псевдоним «{remember}» для этой программы."
+            ).strip()
+        self._message("apps", title, note)
         self.body.addWidget(path_box(str(app.path)))
         self.body.addSpacing(9)
 
         def approve():
-            accepted = replace(plan, app=self.executor.approve(app))
+            accepted = plan if app.approved else replace(plan, app=self.executor.approve(app))
             return self.executor.execute(accepted, remember=remember)
 
         self.primary = lambda: self._submit(approve, plan)
@@ -760,6 +782,7 @@ class Palette(QWidget):
         self._previous_text = ""
         self._stage("result")
         self._message("warning" if result.warning else "check", result.message, result.warning)
+        self.flow.finish_voice(not result.warning)
         if result.target:
             project_id = plan.project.id if plan.project else ""
             if not project_id and result.target.is_dir and plan.op == Op.OPEN:
@@ -801,6 +824,7 @@ class Palette(QWidget):
             self.refresh_requested.emit()
 
     def show_error(self, error: ByteError, plan: ActionPlan | None = None):
+        self.flow.pending_voice = None
         self.flow.status.emit("Ошибка")
         self._stage("error")
         self._message("warning", "Действие не выполнено", str(error))
@@ -859,6 +883,18 @@ class Palette(QWidget):
         if self.isVisible() and self.mode == "suggestions" and self.view.action == "refresh":
             self.retry_query()
 
+    def catalog_updated(self):
+        if not self.isVisible() or self._busy or self.mode != "suggestions" or self.view.items:
+            return
+        # An unmatched "Открой ..." falls back to file search. A newly installed
+        # application can satisfy this request as well. Never replay Enter.
+        if self.view.action == "apps" or re.match(
+            r"^\s*(?:байт[,!]?\s+)?(?:открой|открыть|запусти|запустить)\s+",
+            self.command.text(),
+            re.I,
+        ):
+            self.retry_query()
+
     def retry_query(self):
         if self.command.text().strip():
             self._edited(self.command.text())
@@ -867,6 +903,7 @@ class Palette(QWidget):
             self.reset()
 
     def cancel_plan(self):
+        self.flow.pending_voice = None
         self.executor.cancel()
         self.retry_query()
         self.command.setFocus()

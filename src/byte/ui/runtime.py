@@ -305,15 +305,7 @@ class Runtime(QObject):
                 self.settings.refresh_apps()
                 if self.settings.stack.currentIndex() == 0:
                     self.settings.select("welcome")
-                p = self.palette
-                if (
-                    p.isVisible()
-                    and p.mode == "suggestions"
-                    and not p.view.items
-                    and p.view.action == "apps"
-                    and not p._busy
-                ):
-                    p.retry_query()
+                self.palette.catalog_updated()
             if self._scan_again:
                 self.scan_apps()
 

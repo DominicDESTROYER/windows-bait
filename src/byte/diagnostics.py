@@ -13,6 +13,7 @@ from pathlib import Path
 from byte import __version__
 from byte.ai.commands import Router
 from byte.ai.model import verify_proposal
+from byte.ai.personal import Vocabulary
 from byte.ai.rules import Planner
 from byte.core.alarms import Alarms
 from byte.core.context import Context
@@ -27,7 +28,8 @@ from byte.music.simulator import MemoryVault, Player, TestClock, matrix
 from byte.search.indexer import scan
 from byte.storage.database import Store
 from byte.storage.library import Library, imported
-from byte.windows.catalog import inspect_app
+from byte.storage.voice import VoiceMemory
+from byte.windows.catalog import ingest, inspect_app
 
 
 @dataclass(frozen=True)
@@ -204,9 +206,28 @@ def _documents():
             _require(content.startswith(b"%PDF-") and content.rstrip().endswith(b"%%EOF"))
 
 
+def _dictation():
+    with _fixture() as (store, root, _):
+        app = root.path.parent / "Demo.exe"
+        app.touch()
+        _require(ingest(store, [[("Планер", app, "Проверка")]]) == 1)
+        raw = "пора планировать"
+        target = "запусти планер"
+        _require(target in Vocabulary(store).extra)
+        memory = VoiceMemory(store)
+        memory.remember(raw, target)
+        store.close()
+        _require(Vocabulary(store).suggest(raw).text == target)
+        _require(not Vocabulary(store).suggest("не " + raw).source)
+        _require(not store.apps()[0].approved)
+        memory.clear()
+        _require(not memory.entries())
+
+
 CHECKS = (
     ("Индекс и подмена файла", _search),
     ("Псевдонимы, отрицания и проверка ответа ИИ", _rules),
+    ("Новая программа и память голоса", _dictation),
     ("Занятое имя и отзыв доступа", _write),
     ("Сценарии, остановка и восстановление журнала", _scenario),
     ("Таймеры, напоминания и пропущенный запуск", _clock),

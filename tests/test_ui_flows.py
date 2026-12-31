@@ -489,7 +489,7 @@ def test_offline_diagnostics_dialog_keeps_current_profile_unchanged(session, roo
     assert not dialog.copy.isEnabled()
     qtbot.mouseClick(dialog.run_button, CLICK)
     qtbot.waitUntil(dialog.copy.isEnabled, timeout=15000)
-    assert "7 из 7" in dialog.report.toPlainText()
+    assert "8 из 8" in dialog.report.toPlainText()
     assert not session.runner.journal.rows()
     assert store.roots() == [root] and not list(root.path.iterdir())
     dialog.reject()
@@ -593,3 +593,279 @@ def test_changes_during_scan_run_one_followup(session, qtbot, monkeypatch):
         resume.set()
     qtbot.waitUntil(lambda: len(calls) == 2 and not session._scan_running)
     assert session.settings.scan_button.isEnabled()
+
+
+def dictate(p, qtbot, monkeypatch, heard):
+    def capture(self, _decoder):
+        assert self._released.wait(timeout=5)
+        return heard
+
+    monkeypatch.setattr(Recording, "capture", capture)
+    qtbot.keyPress(p.command, Qt.Key.Key_F4)
+    qtbot.keyRelease(p.command, Qt.Key.Key_F4)
+    qtbot.waitUntil(lambda: p.mode == "dictation")
+    return p.flow.review
+
+
+def test_voice_learns_only_after_success_and_can_revert(
+    session, qtbot, monkeypatch, store, launcher
+):
+    from byte.storage.voice import Phrase, VoiceMemory
+
+    p, mem = session.palette, VoiceMemory(store)
+    store.put("voice", "1")
+    session.sync()
+    heard = "Поставь таймер на 50 минут"
+    correction = "Поставь таймер на 15 минут"
+    review = dictate(p, qtbot, monkeypatch, heard)
+    assert review.save.isChecked() and p.command.text() == heard
+    submit(qtbot, p, correction, "plan")
+    assert not mem.entries()
+    qtbot.keyClick(p.command, Qt.Key.Key_Escape)
+    assert p.mode == "home" and not mem.entries()
+
+    review = dictate(p, qtbot, monkeypatch, heard)
+    p.command.setText("запиши пароль")
+    assert not review.save.isEnabled()
+    p.command.setText(correction)
+    assert review.save.isEnabled() and "правку" in review.hint.text()
+    qtbot.mouseClick(review.parse, CLICK)
+    qtbot.waitUntil(lambda: p.mode == "plan")
+    assert not mem.entries()
+    qtbot.keyClick(p.command, ENTER)
+    qtbot.waitUntil(lambda: p.mode == "report")
+    assert mem.entries() == (Phrase(heard, correction),)
+    assert len(p.runner.services.alarms.pending()) == 1
+
+    second = dictate(p, qtbot, monkeypatch, heard)
+    assert p.command.text() == correction and second.transcript.source == "Ваше исправление"
+    assert second.transcript.heard == heard
+    second.restore()
+    assert p.command.text() == heard
+    second.save.setChecked(False)
+    qtbot.keyClick(p.command, ENTER)
+    qtbot.waitUntil(lambda: p.mode == "plan")
+    assert len(p.runner.services.alarms.pending()) == 1
+    qtbot.keyClick(p.command, ENTER)
+    qtbot.waitUntil(lambda: p.mode == "report")
+    assert len(p.runner.services.alarms.pending()) == 2
+    assert mem.entries() == (Phrase(heard, correction),)
+
+    # Confirm the original to withdraw the old substitution.
+    third = dictate(p, qtbot, monkeypatch, heard)
+    third.restore()
+    qtbot.keyClick(p.command, ENTER)
+    qtbot.waitUntil(lambda: p.mode == "plan")
+    qtbot.keyClick(p.command, ENTER)
+    qtbot.waitUntil(lambda: p.mode == "report")
+    assert mem.entries() == (Phrase(heard, heard),)
+
+    def forget_buttons():
+        return [b for b in p.findChildren(QPushButton) if b.isVisible() and b.text() == "Забыть"]
+
+    qtbot.waitUntil(lambda: len(forget_buttons()) == 1)
+    forget = forget_buttons()[0]
+    qtbot.mouseClick(forget, CLICK)
+    assert not mem.entries() and not launcher.calls
+
+
+def test_discovery_then_dictation_then_correction_does_not_grant_trust(
+    session, store, tmp_path, qtbot, launcher, monkeypatch
+):
+    from byte.storage.voice import VoiceMemory
+    from byte.windows.catalog import ingest
+
+    p = session.palette
+    store.put("voice", "1")
+    session.sync()
+    qtbot.waitUntil(lambda: not session._scan_running)
+    path = tmp_path / "Планер.exe"
+    path.touch()
+    session.catalog_delay.setInterval(25)
+    monkeypatch.setattr(
+        runtime,
+        "discover",
+        lambda db, cancel: ingest(db, [[("Планер", path, "Меню «Пуск»")]], cancel),
+    )
+    session.catalogue_changed.emit()
+    qtbot.waitUntil(lambda: bool(store.apps()) and not session._scan_running)
+    app = store.apps()[0]
+    assert not app.approved
+    mem = VoiceMemory(store)
+    heard = "время планировать"
+    target = "Запусти планер"
+    dictate(p, qtbot, monkeypatch, heard)
+    submit(qtbot, p, target, "approval")
+    assert not launcher.calls and not mem.entries() and not store.app(app.id).approved
+    qtbot.keyClick(p.command, ENTER)
+    qtbot.waitUntil(lambda: p.mode == "result")
+    assert store.app(app.id).approved and launcher.calls == [("launch", path, None)]
+    assert mem.entries()[0].command == target
+    again = dictate(p, qtbot, monkeypatch, heard)
+    assert p.command.text() == target and again.transcript.heard == heard
+    qtbot.keyClick(p.command, ENTER)
+    qtbot.waitUntil(lambda: p.mode == "plan")
+    assert len(launcher.calls) == 1
+    path.write_bytes(b"file changed before confirmation")
+    qtbot.keyClick(p.command, ENTER)
+    qtbot.waitUntil(lambda: p.mode in {"report", "error"})
+    assert len(launcher.calls) == 1 and mem.entries()[0].uses == 1
+    p.reset()
+    store.remove_app(app.id)
+    # A previously correct text has no authority over a new catalog.
+    dictate(p, qtbot, monkeypatch, heard)
+    qtbot.keyClick(p.command, ENTER)
+    qtbot.waitUntil(lambda: p.mode in {"suggestions", "options"})
+    assert not p.flow.approved and len(launcher.calls) == 1
+
+
+def test_voice_settings_pause_insert_search_forget_and_clear(
+    session, store, qtbot, monkeypatch, launcher
+):
+    from byte.storage.voice import VoiceMemory
+    from byte.ui.speech import VoiceDictionary
+
+    mem = VoiceMemory(store)
+    store.put("voice", "1")
+    session.sync()
+    first = mem.remember("Надо отдохнуть", "Таймер на 5 минут")
+    second = mem.remember("Пора работать", "Таймер на 30 минут")
+    session.open_settings("model")
+    s, p = session.settings, session.palette
+    s.model_page.learn.setChecked(False)
+    assert not mem.enabled()
+    s.accept()
+    check = dictate(p, qtbot, monkeypatch, first.heard)
+    assert not check.save.isVisible() and p.command.text() == first.heard
+    session.open_settings("model")
+    s.model_page.learn.setChecked(True)
+    d = VoiceDictionary(s)
+    qtbot.addWidget(d)
+    d.show()
+    assert d.table.rowCount() == 2
+    d.search.setText("отдохнуть")
+    assert d.selected() == first
+    qtbot.mouseClick(d.delete, CLICK)
+    assert mem.entries() == (second,) and not d.insert.isEnabled()
+    d.search.clear()
+    assert d.selected() == second
+    qtbot.mouseClick(d.insert, CLICK)
+    qtbot.waitUntil(lambda: p.isVisible() and p.command.text() == second.command)
+    assert not p.flow.voice_text and not launcher.calls and not p.runner.services.alarms.pending()
+    session.open_settings("model")
+    again = VoiceDictionary(s)
+    qtbot.addWidget(again)
+    again.show()
+    monkeypatch.setattr("byte.ui.speech.ask", lambda *_: False)
+    again.clear_all()
+    assert mem.entries() == (second,)
+    monkeypatch.setattr("byte.ui.speech.ask", lambda *_: True)
+    again.clear_all()
+    assert not mem.entries() and not again.erase.isEnabled()
+    assert not launcher.calls and not p.runner.services.alarms.pending()
+
+
+def test_clearing_review_and_editing_another_command_never_links_it(
+    session, store, qtbot, monkeypatch
+):
+    from byte.storage.voice import VoiceMemory
+
+    p = session.palette
+    store.put("voice", "1")
+    session.sync()
+    dictate(p, qtbot, monkeypatch, "Пора работать")
+    submit(qtbot, p, "Таймер на 5 минут", "plan")
+    p.clear_context()
+    submit(qtbot, p, "Таймер на 10 минут", "report")
+    assert len(p.runner.services.alarms.pending()) == 1
+    assert not VoiceMemory(store).entries()
+
+
+@pytest.mark.parametrize("agree", [True, False])
+def test_correction_after_preview_preserves_original_and_consent(
+    session, store, qtbot, monkeypatch, agree
+):
+    from byte.storage.voice import Phrase, VoiceMemory
+
+    store.put("voice", "1")
+    session.sync()
+    p = session.palette
+    raw, target = "Таймер на 50 минут", "Таймер на 15 минут"
+    review = dictate(p, qtbot, monkeypatch, raw)
+    review.save.setChecked(agree)
+    qtbot.keyClick(p.command, ENTER)
+    qtbot.waitUntil(lambda: p.mode == "plan")
+    p.command.setSelection(raw.index("50"), 2)
+    qtbot.keyClicks(p.command, "15")
+    assert p.mode == "dictation" and p.command.text() == target
+    assert p.flow.review.transcript.heard == raw
+    assert p.flow.review.save.isChecked() == agree
+    assert p.command.cursorPosition() == target.index("15") + 2
+    assert not p.flow.approved and not p.runner.services.alarms.pending()
+    qtbot.keyClick(p.command, ENTER)
+    qtbot.waitUntil(lambda: p.mode == "plan")
+    qtbot.keyClick(p.command, ENTER)
+    qtbot.waitUntil(lambda: p.mode == "report")
+    assert VoiceMemory(store).entries() == ((Phrase(raw, target),) if agree else ())
+
+
+@pytest.mark.parametrize("verb", ["Запусти", "Открой"])
+def test_unknown_voice_query_waits_for_new_app_without_replaying_enter(
+    session, store, tmp_path, launcher, qtbot, monkeypatch, verb
+):
+    from byte.storage.voice import VoiceMemory
+    from byte.windows.catalog import ingest
+
+    store.put("voice", "1")
+    session.sync()
+    p = session.palette
+    qtbot.waitUntil(lambda: not session._scan_running)
+    heard = f"{verb} планер"
+    dictate(p, qtbot, monkeypatch, heard)
+    qtbot.keyClick(p.command, ENTER)
+    qtbot.waitUntil(lambda: p.mode == "suggestions" and not p.view.items)
+    assert p.isVisible() and not session.settings.isVisible()
+    path = tmp_path / "Планер.exe"
+    path.touch()
+    monkeypatch.setattr(
+        runtime,
+        "discover",
+        lambda database, cancel: ingest(database, [[("Планер", path, "Меню «Пуск»")]], cancel),
+    )
+    session.scan_apps()
+    qtbot.waitUntil(lambda: p.mode == "suggestions" and bool(p.view.items))
+    assert not p.view.items[0].plan.app.approved
+    assert p.command.text() == heard and not launcher.calls and not VoiceMemory(store).entries()
+    qtbot.keyClick(p.command, ENTER)
+    assert p.mode == "approval" and not launcher.calls
+    qtbot.keyClick(p.command, Qt.Key.Key_Escape)
+    assert not VoiceMemory(store).entries()
+
+
+def test_explicit_alias_is_separate_from_saving_voice_and_requires_confirmation(
+    session, store, app_factory, launcher, qtbot, monkeypatch
+):
+    from byte.storage.voice import VoiceMemory
+
+    app_factory()
+    selected = app_factory("devenv.exe", "Visual Studio")
+    store.put("voice", "1")
+    session.sync()
+    p = session.palette
+    review = dictate(p, qtbot, monkeypatch, "Запусти студию")
+    review.save.setChecked(False)
+    qtbot.keyClick(p.command, ENTER)
+    qtbot.waitUntil(lambda: p.mode == "suggestions")
+    assert p.view.choose and len(p.view.items) == 2
+    p.remember.setChecked(True)
+    p._activate(next(i for i, item in enumerate(p.view.items) if item.plan.app == selected))
+    assert p.mode == "approval" and not launcher.calls and not store.aliases()
+    qtbot.keyClick(p.command, ENTER)
+    qtbot.waitUntil(lambda: p.mode == "result")
+    assert launcher.calls == [("launch", selected.path, None)]
+    assert store.aliases() == {"студия": selected.id}
+    assert not VoiceMemory(store).entries()
+    dictate(p, qtbot, monkeypatch, "Запусти студию")
+    qtbot.keyClick(p.command, ENTER)
+    qtbot.waitUntil(lambda: p.mode == "plan")
+    assert p.flow.approved.steps[0].action.app == selected and len(launcher.calls) == 1

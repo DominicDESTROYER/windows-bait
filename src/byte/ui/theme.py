@@ -230,6 +230,13 @@ QPlainTextEdit[readOnly="true"] { background: #F8F8FC; }
 QCheckBox { spacing: 7px; color: #32354B; min-height: 24px; }
 QCheckBox::indicator { width: 17px; height: 17px; }
 QCheckBox:disabled { color: #8A8DA0; }
+QTableWidget#voicePhrases { background: white; border: 1px solid #E6E6EF;
+                            border-radius: 10px; padding: 4px; font-size: 14px;
+                            selection-background-color: #F0EDFF; selection-color: #513BBF; }
+QTableWidget#voicePhrases QHeaderView::section { background: #F7F7FC; color: #545B73;
+                            font-size: 13px; font-weight: 600; border: none; padding: 8px; }
+QTableWidget#voicePhrases::item { padding: 5px 8px; border: none; }
+QTableWidget#voicePhrases::item:selected { color: #513BBF; background: #F0EDFF; }
 QListWidget { background: white; border: 1px solid #E6E6EF; border-radius: 10px;
             padding: 5px; outline: 0; }
 QScrollArea { border: none; background: transparent; }

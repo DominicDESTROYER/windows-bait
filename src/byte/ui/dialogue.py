@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QFrame, QInputDialog, QPlainTextEdit, QVBoxLayout
 
 from byte.ai.commands import Intent, Router, from_action, save_as, single
 from byte.ai.model import Ollama, candidates_for, interpret
+from byte.ai.personal import Dictation
 from byte.ai.voice import Recording, Transcriber
 from byte.core.alarms import display_time
 from byte.core.executor import CREATION
@@ -20,6 +21,7 @@ from byte.music.provider import MUSIC, NAMES, Item
 from byte.search.text import norm
 from byte.storage.library import Entry
 from byte.ui.editor import Editor, choose_values, symbol_for
+from byte.ui.speech import VoiceReview, remember_result
 from byte.ui.theme import graphic
 from byte.ui.widgets import OptionRow, ask, button, horizontal, label
 from byte.windows.filesystem import user_error
@@ -67,7 +69,7 @@ class Dialogue(QObject):
         self._active_token = ""
         self.transcriber = Transcriber()
         self.recording = None
-        self.voice_text = False
+        self.clear_voice()
         self.sync()
 
     def sync(self):
@@ -76,6 +78,7 @@ class Dialogue(QObject):
         self.transcriber.commands = self.store.get("voice.mode", "commands") == "commands"
         if not enabled:
             self.abort_voice()
+            self.pending_voice = None
 
     def clear(self):
         self.runner.discard()
@@ -85,7 +88,31 @@ class Dialogue(QObject):
         self.approved = None
         self.expires = 0
         self.last_report = None
+        self.clear_voice()
+
+    def clear_voice(self):
         self.voice_text = False
+        self.review = None
+        self.pending_voice = None
+
+    def finish_voice(self, success):
+        pending = self.pending_voice
+        self.clear_voice()
+        if success and pending:
+            remember_result(self.p, pending)
+
+    def review_edit(self, text):
+        if self.p.mode == "dictation" and self.review:
+            self.review.edited()
+            return True
+        draft = self.pending_voice
+        if draft and draft.command != text:
+            # The user can notice an error after seeing a plan or an empty search.
+            # Review again, preserving both the caret and the per-utterance opt-out.
+            self.pending_voice = None
+            self.review = VoiceReview(self.p, draft.transcript, resume=draft)
+            return True
+        return False
 
     def stale(self):
         if self.expires and time.monotonic() >= self.expires:
@@ -250,7 +277,7 @@ class Dialogue(QObject):
 
                 def copied(value):
                     QGuiApplication.clipboard().setText(value)
-                    self.message("Путь скопирован", value)
+                    self.message("Путь скопирован", value, completed=True)
 
                 self._job("Проверяю путь…", path, copied)
             elif intent.kind == "pin":
@@ -260,7 +287,7 @@ class Dialogue(QObject):
                     if intent.target not in self.store.projects():
                         raise ByteError("changed", "Укажите проект заново.")
                     self.store.put("project", intent.key)
-                self.message("Основной проект · " + intent.detail)
+                self.message("Основной проект · " + intent.detail, completed=True)
             elif intent.kind == "forget":
                 if ask(p, intent.title + "?", intent.detail, "Забыть"):
                     with self.store.lock:
@@ -273,10 +300,11 @@ class Dialogue(QObject):
         except Exception as exc:
             self.error(exc)
 
-    def message(self, title, detail="", *, symbol="check"):
+    def message(self, title, detail="", *, symbol="check", completed=False):
         p = self.p
         p._stage("result")
         p._message(symbol, title, detail)
+        self.finish_voice(completed)
         p.primary = p.reset
         p.body.addWidget(
             button("К командам", p.reset, "soft"), alignment=Qt.AlignmentFlag.AlignRight
@@ -323,7 +351,10 @@ class Dialogue(QObject):
                 self.message("Таймер отменён", alarm.label)
             else:
                 self.message(
-                    alarm.label, "Осталось " + alarm.remaining(self.alarms.clock()), symbol="timer"
+                    alarm.label,
+                    "Осталось " + alarm.remaining(self.alarms.clock()),
+                    symbol="timer",
+                    completed=True,
                 )
             return
         active = [
@@ -435,6 +466,7 @@ class Dialogue(QObject):
         p = self.p
         if p._busy:
             return
+        self.pending_voice = None
         original = intent.entry
         message = intent.detail if intent.kind == "edit" else ""
         if save and intent.kind not in {"edit", "new"} and original:
@@ -677,6 +709,7 @@ class Dialogue(QObject):
         }[report.state]
         self.status.emit(title)
         p._section(title, report.plan.entry.scenario.name[:42])
+        self.finish_voice(report.state == "done")
         for i, (row, out) in enumerate(zip(report.plan.steps, report.outcomes, strict=True)):
             if (
                 row.step.op in MUSIC
@@ -790,7 +823,7 @@ class Dialogue(QObject):
         self._job(
             "Открываю страницу сервиса…",
             lambda stop: self.music.open(item) if not stop() else None,
-            lambda result: self.message(result.message, symbol="music"),
+            lambda result: self.message(result.message, symbol="music", completed=True),
             symbol="music",
         )
 
@@ -889,6 +922,8 @@ class Dialogue(QObject):
             return
         p._invalidate()
         self.editing()
+        self.clear_voice()
+        p.last_activity = time.monotonic()
         p.executor.cancel()
         ticket = p._query_id
         recording = self.recording = Recording()
@@ -920,30 +955,10 @@ class Dialogue(QObject):
                 )
             else:
                 self.voice_text = True
-                p.command.blockSignals(True)
-                p.command.setText(value)
-                p.command.blockSignals(False)
-                p._stage("dictation")
-                p._message(
-                    "voice",
-                    "Проверьте распознанный текст",
-                    "Исправьте имена, числа и отрицания в строке. Команда пока не выполнена.",
-                )
-                p.primary = self._parse_voice
-                p.body.addWidget(
-                    button("Разобрать команду", p.primary, "primary"),
-                    alignment=Qt.AlignmentFlag.AlignRight,
-                )
-                p._footer("Разобрать", "Отмена")
-                p.command.setFocus()
-                p.command.end(False)
+                self.review = VoiceReview(p, value)
                 self.status.emit("Проверьте текст")
 
-        p.jobs.run(lambda: recording.capture(self.transcriber), done, done)
-
-    def _parse_voice(self):
-        self.p.retry_query()
-        self.p._enter()
+        p.jobs.run(lambda: Dictation(self.store, self.transcriber).listen(recording), done, done)
 
     def voice_release(self):
         self.p.voice_limit.stop()

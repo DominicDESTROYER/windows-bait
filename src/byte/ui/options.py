@@ -29,6 +29,7 @@ from byte.core.types import ByteError
 from byte.ui.forms import Form
 from byte.ui.inventory import EmptyList, fill, inventory, selection
 from byte.ui.scenario_forms import dropdown
+from byte.ui.speech import VoiceDictionary
 from byte.ui.widgets import ask, button, group, horizontal, label
 
 
@@ -106,6 +107,22 @@ class ModelPage(Page):
             lambda *_: self.set_option("voice.mode", self.mode.currentData())
         )
         body.addWidget(self.mode)
+        row = horizontal()
+        self.learn = QCheckBox("Запоминать команды и исправления")
+        self.learn.setChecked(self.store.get("voice.learn", "1") == "1")
+        self.learn.toggled.connect(lambda on: self.set_option("voice.learn", str(int(on))))
+        row.addWidget(self.learn)
+        row.addStretch()
+        row.addWidget(button("Мои команды", self.show_dictionary, "soft"))
+        body.addLayout(row)
+        body.addWidget(
+            label(
+                "До 100 выполненных фраз хранятся под защитой вашей учётной записи Windows. "
+                "Отключение приостановит запоминание и применение правок.",
+                "muted",
+                wrap=True,
+            )
+        )
         available = Transcriber().available()
         body.addWidget(
             label(
@@ -122,6 +139,13 @@ class ModelPage(Page):
         self.voice.setEnabled(available)
         self.page.addWidget(mic)
         self.page.addStretch()
+
+    def show_dictionary(self):
+        dialog = VoiceDictionary(self.owner)
+        try:
+            dialog.exec()
+        finally:
+            dialog.deleteLater()
 
     def set_option(self, key, value):
         self.store.put(key, value)
@@ -191,6 +215,7 @@ class ModelPage(Page):
     def sync(self):
         for widget, value in (
             (self.voice, self.store.get("voice") == "1"),
+            (self.learn, self.store.get("voice.learn", "1") == "1"),
             (self.enabled, self.store.get("model.enabled") == "1"),
         ):
             widget.blockSignals(True)
