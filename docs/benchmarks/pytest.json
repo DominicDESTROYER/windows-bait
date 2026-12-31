@@ -1,17 +1,18 @@
 {
-  "version": "1.0.0",
-  "date_utc": "2026-12-30",
+  "version": "1.1.0",
+  "date_utc": "2026-12-31",
   "suites": [
     {
       "environment": "Linux x64 / Qt offscreen",
-      "tests": 506,
+      "tests": 540,
       "errors": 0,
       "failures": 0,
-      "skipped": 7,
-      "passed": 499,
-      "junit_wall_seconds": 31.822,
+      "skipped": 9,
+      "passed": 531,
+      "junit_wall_seconds": 48.291,
       "modules": {
         "test_acceptance": 11,
+        "test_app_updates": 5,
         "test_diagnostics": 2,
         "test_dialog": 12,
         "test_documents": 29,
@@ -23,21 +24,23 @@
         "test_recovery_process": 1,
         "test_russian_commands": 201,
         "test_ui": 17,
-        "test_ui_flows": 18,
+        "test_ui_flows": 29,
+        "test_voice_memory": 18,
         "test_windows": 7,
         "test_workflow": 41
       }
     },
     {
       "environment": "Windows x64 / Wine 11 / Qt windows",
-      "tests": 506,
+      "tests": 540,
       "errors": 0,
       "failures": 0,
       "skipped": 0,
-      "passed": 506,
-      "junit_wall_seconds": 86.264,
+      "passed": 540,
+      "junit_wall_seconds": 94.856,
       "modules": {
         "test_acceptance": 11,
+        "test_app_updates": 5,
         "test_diagnostics": 2,
         "test_dialog": 12,
         "test_documents": 29,
@@ -49,7 +52,8 @@
         "test_recovery_process": 1,
         "test_russian_commands": 201,
         "test_ui": 17,
-        "test_ui_flows": 18,
+        "test_ui_flows": 29,
+        "test_voice_memory": 18,
         "test_windows": 7,
         "test_workflow": 41
       }

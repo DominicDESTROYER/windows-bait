@@ -1,8 +1,325 @@
 {
-  "program": "Байт 1.0.0",
+  "program": "Байт 1.1.0",
   "environment": "Wine 11.0 / Qt Windows / Xorg 1364 × 1024",
   "unit": "logical pixels",
   "runs": [
+    {
+      "scale_pct": 100,
+      "available": [
+        1364,
+        1024
+      ],
+      "views": [
+        {
+          "window": "initial",
+          "width": 718,
+          "height": 610,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "start",
+          "width": 980,
+          "height": 732,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "home",
+          "width": 718,
+          "height": 610,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "review",
+          "width": 718,
+          "height": 437,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "voice-plan",
+          "width": 718,
+          "height": 344,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "voice-result",
+          "width": 718,
+          "height": 401,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "search",
+          "width": 718,
+          "height": 499,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "coding",
+          "width": 718,
+          "height": 675,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "study",
+          "width": 718,
+          "height": 494,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "lab",
+          "width": 718,
+          "height": 721,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "edits",
+          "width": 718,
+          "height": 866,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "preview",
+          "width": 718,
+          "height": 633,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "conflict",
+          "width": 718,
+          "height": 686,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "speech-settings",
+          "width": 980,
+          "height": 732,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "dictionary",
+          "width": 742,
+          "height": 516,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "welcome",
+          "width": 980,
+          "height": 732,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "scenarios",
+          "width": 980,
+          "height": 732,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "roots",
+          "width": 980,
+          "height": 732,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "apps",
+          "width": 980,
+          "height": 732,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "projects",
+          "width": 980,
+          "height": 732,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "sites",
+          "width": 980,
+          "height": 732,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "timers",
+          "width": 980,
+          "height": 732,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "music",
+          "width": 980,
+          "height": 732,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "model",
+          "width": 980,
+          "height": 732,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "journal",
+          "width": 980,
+          "height": 732,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "settings",
+          "width": 980,
+          "height": 732,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "selfcheck",
+          "width": 665,
+          "height": 420,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "editor",
+          "width": 836,
+          "height": 688,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "editor1",
+          "width": 836,
+          "height": 688,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "editor2",
+          "width": 836,
+          "height": 688,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "CreateForm",
+          "width": 508,
+          "height": 461,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "RootForm",
+          "width": 508,
+          "height": 584,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "ProjectForm",
+          "width": 508,
+          "height": 418,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "ScheduleForm",
+          "width": 508,
+          "height": 401,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "ValuesDialog",
+          "width": 490,
+          "height": 278,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "StepForm",
+          "width": 565,
+          "height": 481,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "VerifyDialog",
+          "width": 636,
+          "height": 508,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "yandex",
+          "width": 530,
+          "height": 327,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "spotify",
+          "width": 530,
+          "height": 452,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "player",
+          "width": 980,
+          "height": 732,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "catalog",
+          "width": 980,
+          "height": 732,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "diagnosis",
+          "width": 980,
+          "height": 732,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "notice",
+          "width": 376,
+          "height": 127,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "pet",
+          "width": 150,
+          "height": 102,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        }
+      ]
+    },
     {
       "scale_pct": 175,
       "available": [
@@ -29,6 +346,27 @@
           "width": 718,
           "height": 554,
           "max_vertical_scroll": 56,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "review",
+          "width": 718,
+          "height": 437,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "voice-plan",
+          "width": 718,
+          "height": 344,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "voice-result",
+          "width": 718,
+          "height": 401,
+          "max_vertical_scroll": 0,
           "max_horizontal_scroll": 0
         },
         {
@@ -78,6 +416,20 @@
           "width": 718,
           "height": 554,
           "max_vertical_scroll": 92,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "speech-settings",
+          "width": 767,
+          "height": 537,
+          "max_vertical_scroll": 131,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "dictionary",
+          "width": 742,
+          "height": 516,
+          "max_vertical_scroll": 0,
           "max_horizontal_scroll": 0
         },
         {
@@ -140,7 +492,7 @@
           "window": "model",
           "width": 767,
           "height": 537,
-          "max_vertical_scroll": 90,
+          "max_vertical_scroll": 131,
           "max_horizontal_scroll": 0
         },
         {
@@ -314,6 +666,27 @@
           "max_horizontal_scroll": 0
         },
         {
+          "window": "review",
+          "width": 682,
+          "height": 437,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "voice-plan",
+          "width": 682,
+          "height": 344,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "voice-result",
+          "width": 682,
+          "height": 401,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
           "window": "search",
           "width": 682,
           "height": 481,
@@ -363,6 +736,20 @@
           "max_horizontal_scroll": 0
         },
         {
+          "window": "speech-settings",
+          "width": 670,
+          "height": 464,
+          "max_vertical_scroll": 204,
+          "max_horizontal_scroll": 0
+        },
+        {
+          "window": "dictionary",
+          "width": 654,
+          "height": 452,
+          "max_vertical_scroll": 0,
+          "max_horizontal_scroll": 0
+        },
+        {
           "window": "welcome",
           "width": 670,
           "height": 464,
@@ -387,7 +774,7 @@
           "window": "apps",
           "width": 670,
           "height": 464,
-          "max_vertical_scroll": 92,
+          "max_vertical_scroll": 112,
           "max_horizontal_scroll": 0
         },
         {
@@ -422,7 +809,7 @@
           "window": "model",
           "width": 670,
           "height": 464,
-          "max_vertical_scroll": 112,
+          "max_vertical_scroll": 204,
           "max_horizontal_scroll": 0
         },
         {
