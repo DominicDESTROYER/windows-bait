@@ -1,0 +1,86 @@
+name: Windows 1.1.0 (manual release build)
+
+# One-off build for an existing draft. No push, tag, pull-request or timer triggers.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.repository == 'DominicDESTROYER/windows-bait' && github.ref == 'refs/heads/main'
+    runs-on: windows-2022
+    timeout-minutes: 35
+    env:
+      PYTHONUTF8: "1"
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+      QT_QPA_PLATFORM: windows
+    steps:
+      - name: Fetch the reviewed 1.1.0 source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: dc192f8868af491a813621ec39c8ff0477fe364a
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12.10'
+          architecture: x64
+      - name: Install pinned dependencies
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          git -c core.autocrlf=false checkout-index --force --all
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt -r requirements-portable.txt
+          .\.venv\Scripts\python.exe -m pip install --no-deps --no-build-isolation -e .
+      - name: Run the Windows test suite
+        run: .\.venv\Scripts\python.exe -m pytest -q --tb=short
+      - name: Build and check Windows x64 packages
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $python = '.\.venv\Scripts\python.exe'
+          & $python scripts\voice_model.py
+          & $python scripts\freeze.py --offline
+          & $python scripts\portable.py
+          & $python scripts\verify_release.py
+          & $python scripts\msi.py
+          Expand-Archive -LiteralPath dist\ByteAssistant-win-x64.zip -DestinationPath 'build\Байт тест'
+          $proc = Start-Process -FilePath 'build\Байт тест\ByteAssistant\ByteAssistant.exe' -ArgumentList '--check' -PassThru -Wait
+          if ($proc.ExitCode -ne 0) { throw 'Portable GUI check failed' }
+          Get-FileHash -Algorithm SHA256 dist\* | Format-List
+      - name: Pass only the tested binaries to the release job
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows-110
+          path: |
+            dist/ByteAssistant-PyInstaller-x64.zip
+            dist/ByteAssistant-win-x64.zip
+            dist/ByteAssistant-Setup-x64.msi
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  attach:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: windows-110
+          path: dist
+      - name: Attach the three binaries to the existing draft only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: DominicDESTROYER/windows-bait
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/releases/505373832" | jq -e '.draft and .tag_name == "v1.1.0" and (.assets | length) == 0' >/dev/null
+          cd dist
+          files=(ByteAssistant-Setup-x64.msi ByteAssistant-PyInstaller-x64.zip ByteAssistant-win-x64.zip)
+          sha256sum "${files[@]}"
+          gh release upload v1.1.0 "${files[@]}"
