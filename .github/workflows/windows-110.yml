@@ -102,6 +102,22 @@ jobs:
               )
 
 
+          def add_shortcut(link, target):
+              # Exercise Unicode names via IShellLinkW, independently of the runner's ANSI code page.
+              with zipfile.ZipFile("ByteAssistant-win-x64.zip") as archive:
+                  archive.extractall("portable")
+              runtime = Path("portable/ByteAssistant/runtime/python.exe").absolute()
+              code = """
+          import sys, pythoncom
+          from win32com.shell import shell
+          obj = pythoncom.CoCreateInstance(shell.CLSID_ShellLink, None, pythoncom.CLSCTX_INPROC_SERVER, shell.IID_IShellLink)
+          obj.SetPath(sys.argv[2])
+          obj.QueryInterface(pythoncom.IID_IPersistFile).Save(sys.argv[1], True)
+          """
+              subprocess.run([runtime, "-I", "-B", "-c", code, link, target], check=True, timeout=40)
+              assert link.is_file()
+
+
           def wait(proc, test):
               start = time.monotonic()
               while time.monotonic() - start < 32:
@@ -143,7 +159,7 @@ jobs:
                       time.sleep(4)
                       assert query("SELECT COUNT(*) FROM roots") == [(0,)]
                       stack.callback(link.unlink, missing_ok=True)
-                      link_script("$l.TargetPath=$env:TEST_TARGET;$l.Save()", link, app)
+                      add_shortcut(link, app)
                       seconds = wait(proc, lambda: query(columns, (str(app),)) == [(0, "Меню «Пуск»")])
                       print("Detected a new shortcut without trust or restart", seconds, "s", flush=True)
                       time.sleep(3)
